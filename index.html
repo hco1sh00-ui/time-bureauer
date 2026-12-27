@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>멈춘 시각</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1d2733;--panel:#273444;--ink:#e9e4d6;--dim:#a3adb8;--brass:#c6a15b}
+body{margin:0 auto;max-width:640px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.7 'Gowun Batang',serif}
+h1{text-align:center;font-size:3.2rem;margin:8px 0;color:var(--brass)}
+h2{font-size:1.1rem;border-bottom:1px solid var(--brass)}
+input,textarea,select,button{font:inherit;padding:6px 10px;margin:3px 0;background:var(--panel);color:var(--ink);border:1px solid #52647a;border-radius:3px;box-sizing:border-box;max-width:100%}
+button{border-color:var(--brass);cursor:pointer}
+textarea{width:100%}
+img{width:48px;height:48px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px}
+nav{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.row{border-bottom:1px solid #3a4a5e;padding:8px 0}
+small{color:var(--dim)}
+</style></head><body>
+<h1 title="세계가 멈춘 시각">04:17</h1>
+<nav id="nav"></nav><main id="main">불러오는 중…</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ★ 본인 Supabase 프로젝트 값으로 바꾸세요 (anon/publishable 키만! secret 키는 절대 금지)
+const URL_='https://ojqtoamphnarlxuvtdqd.supabase.co', KEY='sb_publishable_6LL592ZV97Cjd-yD8Bh_fA_MkJk072C';
+const db=supabase.createClient(URL_,KEY), main=document.getElementById('main'), nav=document.getElementById('nav');
+let me, uid;
+const $=id=>document.getElementById(id), v=id=>$(id).value;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const STATS={explore:'탐색',decode:'해독',research:'연구',vit:'활력'};
+const face=p=>p.avatar?`<img src="${esc(p.avatar)}" alt="">`:'';
+const stats=p=>Object.entries(STATS).map(([k,n])=>n+' '+p[k]).join(', ');
+const stamina=p=>Math.min(50+p.vit*10,Math.max(p.stamina+Math.floor((Date.now()-new Date(p.stamina_at))/300000),p.rest_until&&new Date(p.rest_until)<=Date.now()?30:0));
+async function run(q){const r=await q;if(r.error){alert(r.error.message);throw r.error}return r.data}
+const rpc=(f,a)=>run(db.rpc(f,a));
+
+async function start(){
+  nav.innerHTML='';
+  const {data:{session}}=await db.auth.getSession();
+  if(!session){main.innerHTML=`<h2>접속</h2><input id="id" placeholder="아이디"> <input id="pw" type="password" placeholder="비밀번호"> <button id="go">접속하기</button>`;
+    $('go').onclick=async()=>{await run(db.auth.signInWithPassword({email:v('id')+'@game.local',password:v('pw')}));start()};return}
+  uid=session.user.id;
+  if(location.hash==='#control' && await rpc('is_admin')) return admin();
+  me=await run(db.from('profiles').select().eq('id',uid).maybeSingle());
+  if(!me||me.can_reset) return create();
+  menu();home();
+}
+function menu(){
+  nav.innerHTML='';
+  [['내 캐릭터',home],['다른 수사관',others],['대화',chat],['접속 종료',async()=>{await db.auth.signOut();location.reload()}]]
+  .forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{db.removeAllChannels();f()};nav.append(b)});
+}
+function create(){
+  main.innerHTML=`<h2>${me?'능력치 다시 분배':'캐릭터 만들기'}</h2><p>합계 20, 각 1~10. 이후에는 바꿀 수 없어요.</p>
+  <input id="name" placeholder="이름" maxlength="20" value="${esc(me?.name)}" ${me?'disabled':''}><br>`+
+  Object.entries(STATS).map(([k,n])=>`${n} <input id="${k}" type="number" min="1" max="10" value="${me?me[k]:5}"><br>`).join('')+`<button id="go">확정하기</button>`;
+  $('go').onclick=async()=>{await rpc('create_character',{n:v('name'),e:+v('explore'),d:+v('decode'),r:+v('research'),v:+v('vit')});start()};
+}
+async function home(){
+  me=await run(db.from('profiles').select().eq('id',uid).single());
+  const s=await run(db.from('secrets').select().eq('id',uid).single());
+  const inv=await run(db.from('inventory').select().eq('user_id',uid).order('item'));
+  const resting=new Date(me.rest_until)>Date.now();
+  main.innerHTML=`<h2>${face(me)}${esc(me.name)}</h2><p>${stats(me)}<br>체력 ${stamina(me)} / ${50+me.vit*10}${resting?' (강제 휴식 중)':''}</p>
+  <button id="g">주변 조사하기 (체력 10)</button>
+  <h2>소지품</h2>${inv.map(i=>`<div class="row">${esc(i.item)} × ${i.qty} ${i.item==='회복약'?'<button data-use>사용</button>':''} <button data-drop="${esc(i.item)}">1개 버리기</button></div>`).join('')||'<p>비어 있어요. 주변을 조사해 보세요.</p>'}
+  <h2>되찾은 기억</h2><p style="white-space:pre-wrap">${esc(s.story)||'아직 아무것도 떠오르지 않아요.'}</p>
+  <h2>프로필 관리</h2><input id="name" value="${esc(me.name)}" maxlength="20"> <input id="pic" type="file" accept="image/png,image/jpeg,image/webp"> <small>1MB 이하</small><br><button id="save">저장하기</button>`;
+  $('g').onclick=async()=>{alert(await rpc('gather'));home()};
+  main.querySelectorAll('[data-use]').forEach(b=>b.onclick=async()=>{await rpc('use_potion');home()});
+  main.querySelectorAll('[data-drop]').forEach(b=>b.onclick=async()=>{await rpc('drop_item',{i:b.dataset.drop});home()});
+  $('save').onclick=async()=>{
+    const up={name:v('name')},f=$('pic').files[0];
+    if(f){await run(db.storage.from('avatars').upload(uid+'/face',f,{upsert:true}));
+      up.avatar=db.storage.from('avatars').getPublicUrl(uid+'/face').data.publicUrl+'?t='+Date.now()}
+    await run(db.from('profiles').update(up).eq('id',uid));home()};
+}
+async function others(){
+  const list=await run(db.from('profiles').select().neq('id',uid).order('name'));
+  main.innerHTML='<h2>다른 수사관</h2>'+(list.map(p=>`<div class="row">${face(p)}${esc(p.name)}<br><small>${stats(p)}</small></div>`).join('')||'<p>아직 아무도 없어요.</p>');
+}
+async function chat(){
+  main.innerHTML='<h2>대화</h2><div id="log"></div><input id="msg" maxlength="300" placeholder="메시지"> <button id="send">보내기</button>';
+  const load=async()=>{const m=await run(db.from('messages').select('*,profiles(name)').order('id',{ascending:false}).limit(50));
+    if($('log'))$('log').innerHTML=m.reverse().map(x=>`<div class="row">${x.profiles?`<b>${esc(x.profiles.name)}</b> `:''}${esc(x.body)}</div>`).join('')};
+  $('send').onclick=async()=>{if(!v('msg').trim())return;await run(db.from('messages').insert({user_id:uid,body:v('msg')}));$('msg').value='';load()};
+  db.channel('chat').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},load).subscribe();
+  load();
+}
+async function admin(){
+  const P=await run(db.from('profiles').select().order('name')), S=await run(db.from('secrets').select()), I=await run(db.from('inventory').select());
+  const who='<option value="">전원</option>'+P.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  main.innerHTML=`<h2>지급과 압수</h2><select id="who">${who}</select> <input id="item" placeholder="물품 이름"> <input id="qty" type="number" value="1"> <button id="give">적용하기</button><br><small>압수는 음수를 입력하세요.</small>
+  <h2>이벤트</h2><input id="em" placeholder="알림 문구"> 체력 변화 <input id="ed" type="number" value="-10"> 대상 인원(0=전원) <input id="en" type="number" value="0" min="0"> <button id="ev">발생시키기</button>
+  <h2>캐릭터</h2>`+P.map(p=>`<details class="row" data-id="${p.id}"><summary>${face(p)}${esc(p.name)}</summary>
+  이름 <input data-f="n" value="${esc(p.name)}"><br>${Object.entries(STATS).map(([k,n])=>`${n} <input type="number" data-f="${k[0]==='r'?'r':k[0]}" value="${p[k]}"><br>`).join('')}
+  체력 <input type="number" data-f="st" value="${stamina(p)}"><br><label><input type="checkbox" data-f="reset" ${p.can_reset?'checked':''}> 능력치 재분배 1회 허용</label>
+  <p>소지품: ${I.filter(i=>i.user_id===p.id).map(i=>esc(i.item)+' '+i.qty).join(', ')||'없음'}</p>
+  개인 서사<textarea data-f="story_text" rows="4">${esc(S.find(s=>s.id===p.id)?.story)}</textarea><button>저장하기</button></details>`).join('');
+  $('give').onclick=async()=>{await rpc('admin_give',{target:v('who')||null,i:v('item').trim(),q:+v('qty')});admin()};
+  $('ev').onclick=async()=>{await rpc('admin_event',{msg:v('em'),delta:+v('ed'),how_many:+v('en')});alert('발생시켰어요');admin()};
+  main.querySelectorAll('details').forEach(d=>d.querySelector('button').onclick=async()=>{
+    const g=f=>d.querySelector(`[data-f="${f}"]`);
+    await rpc('admin_save',{target:d.dataset.id,n:g('n').value,e:+g('e').value,d:+g('d').value,r:+g('r').value,v:+g('v').value,st:+g('st').value,reset:g('reset').checked,story_text:g('story_text').value});
+    alert('저장했어요')});
+}
+addEventListener('hashchange',()=>location.reload());
+start();
+</script></body></html>
