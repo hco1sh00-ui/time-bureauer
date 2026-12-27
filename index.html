@@ -28,6 +28,20 @@ img{width:44px;height:44px;border-radius:50%;object-fit:cover;vertical-align:mid
 #panel{position:fixed;inset:0;background:#1f2d5566;display:flex;align-items:center;justify-content:center;padding:12px;z-index:2}
 #panel[hidden]{display:none}
 #panel .card{max-height:85dvh;overflow:auto}
+button{border-radius:999px;box-shadow:0 2px 6px #1f2d5533;transition:transform .08s}
+button:active{transform:scale(.96)}
+input,textarea,select{border-radius:14px}
+.card{border-top:0;border-radius:28px}
+h2{border:0}
+.row{border:0;background:#f4f5f8;border-radius:16px;margin:8px 0;padding:10px}
+.hud{border:0;border-radius:999px;padding:12px 20px}
+#bp{display:flex;align-items:center;gap:10px;padding:6px 20px 6px 6px}
+.face{display:inline-flex;flex:none;width:44px;height:44px;margin-right:8px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;vertical-align:middle;border:2px solid var(--gold);object-fit:cover}
+#bp .face{width:52px;height:52px;margin:0}
+.big.face{width:120px;height:120px;font-size:2.5rem;margin:0}
+.bar{height:8px;min-width:90px;background:#e3e5ea;border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold)}
+#camp{position:absolute;left:50%;bottom:calc(132px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);white-space:nowrap}
 </style></head><body>
 <main id="main"><div class="center">불러오는 중…</div></main>
 <div id="panel" hidden><div class="card"><div id="box"></div><button id="close">닫기</button></div></div>
@@ -39,7 +53,11 @@ const main=$('main'), box=$('box'), panel=$('panel');
 let me, uid, places=[];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const STATS={explore:'탐색',decode:'해독',research:'연구',vit:'활력'};
-const face=p=>p.avatar?`<img src="${esc(p.avatar)}" alt="">`:'';
+const face=(p,c='')=>p.avatar?`<img class="face ${c}" src="${esc(p.avatar)}" alt="">`:`<span class="face ${c}">${esc(p.name?.[0])}</span>`;
+const bar=(a,b)=>`<div class="bar"><i style="width:${Math.min(100,a/b*100)}%"></i></div>`;
+const earned=async()=>(await run(db.from('earned').select().eq('user_id',uid))).length;
+async function act(f,a){const n=await earned(),msg=await rpc(f,a);if(msg)alert(msg);if(await earned()>n)alert('새로운 칭호 또는 기억 한 조각이 찾아왔어요. 프로필을 확인해 보세요.')}
+const camp=()=>here()?.sort===1;
 const stats=p=>Object.entries(STATS).map(([k,n])=>n+' '+p[k]).join(' / ');
 const stamina=p=>Math.min(50+p.vit*10,Math.max(p.stamina+Math.floor((Date.now()-new Date(p.stamina_at))/300000),p.rest_until&&new Date(p.rest_until)<=Date.now()?30:0));
 async function run(q){const r=await q;if(r.error){alert(r.error.message);throw r.error}return r.data}
@@ -81,16 +99,24 @@ async function home(){
   me=await myRow();
   const l=here();
   main.innerHTML=`<div id="stage">${l?.image_url?'':'<div class="tower"></div>'}
-  <button class="hud" id="bp">${face(me)}${esc(me.name)}<br><small>체력 ${stamina(me)} / ${50+me.vit*10}</small></button>
-  <button class="hud" id="bm">지도</button><button class="hud" id="bc">대화</button><button class="hud" id="bi">소지품</button>
+  <button class="hud" id="bp">${face(me)}<span>${esc(me.name)}<br><small>체력 ${stamina(me)} / ${50+me.vit*10}</small>${bar(stamina(me),50+me.vit*10)}</span></button>${camp()?'<button class="hud" id="camp">⛺ 베이스캠프</button>':''}
+  <button class="hud" id="bm">🗺️ 지도</button><button class="hud" id="bc">💬 대화</button><button class="hud" id="bi">🎒 소지품</button>
   <div id="place">${esc(l?.name)}</div></div>`;
   if(l?.image_url)$('stage').style.backgroundImage=`url("${encodeURI(l.image_url)}")`;
-  $('bp').onclick=profile;$('bm').onclick=map;$('bc').onclick=chat;$('bi').onclick=bag;
+  $('bp').onclick=profile;if($('camp'))$('camp').onclick=base;$('bm').onclick=map;$('bc').onclick=chat;$('bi').onclick=bag;
+}
+async function base(){
+  const r=await run(db.from('research_state').select().single()),R=await run(db.from('recipes').select());
+  open(`<h2>베이스캠프</h2><h2>공동 연구 Lv.${r.level}</h2>${bar(r.progress,r.level*100)}<button id="rs">연구하기 (체력 15)</button><h2>제작</h2>`+
+  R.map(x=>`<div class="row"><b>${esc(x.name)}</b><br><small>${Object.entries(x.cost).map(([k,n])=>esc(k)+' '+n).join(', ')}</small><br><button data-c="${esc(x.name)}">만들기</button></div>`).join('')+'<h2>휴식</h2><button id="rt">쉬기 (30분마다 체력 25)</button><br>');
+  const go=async(f,a)=>{await act(f,a);await home();base()};
+  $('rs').onclick=()=>go('do_research');$('rt').onclick=()=>go('take_rest');
+  box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>go('craft',{i:b.dataset.c}));
 }
 function map(){
   open('<h2>지도</h2>'+places.map(p=>`<div class="row">${esc(p.name)} <button data-go="${p.id}">이동</button></div>`).join('')+'<button id="g">현재 위치 조사하기 (체력 10)</button><br>');
   box.querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{await run(db.from('profiles').update({location_id:+b.dataset.go}).eq('id',uid));panel.hidden=true;home()});
-  $('g').onclick=async()=>{alert(await rpc('gather'));home()};
+  $('g').onclick=async()=>{await act('gather');panel.hidden=true;home()};
 }
 async function bag(){
   const inv=await run(db.from('inventory').select().eq('user_id',uid).order('item'));
@@ -100,8 +126,8 @@ async function bag(){
 }
 async function profile(){
   const s=await run(db.from('secrets').select().eq('id',uid).single());
-  open(`<h2>${face(me)}${esc(me.name)}</h2><p>${stats(me)}</p><h2>되찾은 기억</h2><p style="white-space:pre-wrap">${esc(s.story)||'아직 아무것도 떠오르지 않아요.'}</p>
-  <h2>프로필 관리</h2><input id="name" value="${esc(me.name)}" maxlength="20"><input id="pic" type="file" accept="image/png,image/jpeg,image/webp"><br><small>사진은 1MB 이하</small><br>
+  open(`${face(me,'big')}<h2>${esc(me.name)}</h2><p>${me.title?'「'+esc(me.title)+'」<br>':''}${stats(me)}</p><h2>되찾은 기억</h2><p style="white-space:pre-wrap">${esc(s.story)||'아직 아무것도 떠오르지 않아요.'}</p>
+  <h2>프로필 관리</h2><label>닉네임 <input id="name" value="${esc(me.name)}" maxlength="20"></label><br><label>프로필 사진</label><input id="pic" type="file" accept="image/png,image/jpeg,image/webp"><br><small>사진은 1MB 이하</small><br>
   <button id="save">저장하기</button><button id="others">다른 사람들</button><button id="out">접속 종료</button><br>`);
   $('out').onclick=logout;
   $('others').onclick=async()=>{const list=await run(db.from('profiles').select().neq('id',uid).order('name'));
@@ -119,11 +145,11 @@ function chat(){
   db.channel('chat').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},load).subscribe();load();
 }
 async function admin(){
-  const [P,S,I,L]=await Promise.all(['profiles','secrets','inventory','locations'].map(t=>run(db.from(t).select())));
+  const [P,S,I,L,M]=await Promise.all(['profiles','secrets','inventory','locations','milestones'].map(t=>run(db.from(t).select())));
   L.sort((a,b)=>a.sort-b.sort);
   card(`<h2>지급과 압수</h2><select id="who"><option value="">전원</option>${P.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><input id="item" placeholder="물품 이름"><input id="qty" type="number" value="1"><button id="give">적용하기</button><br><small>압수는 음수를 입력하세요.</small>
   <h2>이벤트</h2><input id="em" placeholder="알림 문구"><div>체력 변화 <input id="ed" type="number" value="-10"></div><div>인원(0=전원) <input id="en" type="number" value="0"></div><button id="ev">발생시키기</button>
-  <h2>지도 장소</h2>`+L.map(l=>`<div class="row" data-loc="${l.id}"><input value="${esc(l.name)}"><input type="file" accept="image/png,image/jpeg,image/webp"><button>저장하기</button></div>`).join('')+
+  <h2>칭호와 기억 조건</h2>`+M.map(m=>`<div class="row">${{gathers:'조사',crafts:'제작',researches:'연구'}[m.kind]} ${m.goal}회: ${esc(m.title)} ${esc(m.memory)}<br><button data-del="${m.id}">삭제</button></div>`).join('')+`<select id="mk"><option value="gathers">조사</option><option value="crafts">제작</option><option value="researches">연구</option></select><input id="mg" type="number" min="1" placeholder="횟수"><input id="mt" placeholder="칭호(선택)"><textarea id="mm" placeholder="기억 조각(선택)"></textarea><button id="ma">조건 추가</button><h2>지도 장소</h2>`+L.map(l=>`<div class="row" data-loc="${l.id}"><input value="${esc(l.name)}"><input type="file" accept="image/png,image/jpeg,image/webp"><button>저장하기</button></div>`).join('')+
   `<input id="newloc" placeholder="새 장소 이름"><button id="add">장소 추가</button><h2>캐릭터</h2>`+P.map(p=>`<details class="row" data-id="${p.id}"><summary>${face(p)}${esc(p.name)}</summary>
   <div>이름 <input data-f="n" value="${esc(p.name)}"></div>${Object.entries(STATS).map(([k,n])=>`<div>${n} <input type="number" data-f="${k[0]}" value="${p[k]}"></div>`).join('')}
   <div>체력 <input type="number" data-f="st" value="${stamina(p)}"></div><label><input type="checkbox" data-f="reset" ${p.can_reset?'checked':''}> 능력치 재분배 1회 허용</label>
@@ -131,6 +157,8 @@ async function admin(){
   $('out').onclick=logout;
   $('give').onclick=async()=>{await rpc('admin_give',{target:v('who')||null,i:v('item').trim(),q:+v('qty')});admin()};
   $('ev').onclick=async()=>{await rpc('admin_event',{msg:v('em'),delta:+v('ed'),how_many:+v('en')});alert('발생시켰어요');admin()};
+  $('ma').onclick=async()=>{await run(db.from('milestones').insert({kind:v('mk'),goal:+v('mg'),title:v('mt')||null,memory:v('mm')||null}));admin()};
+  main.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await run(db.from('milestones').delete().eq('id',b.dataset.del));admin()});
   $('add').onclick=async()=>{await run(db.from('locations').insert({name:v('newloc'),sort:L.length+1}));admin()};
   main.querySelectorAll('[data-loc]').forEach(d=>d.querySelector('button').onclick=async()=>{
     const [n,file]=d.querySelectorAll('input'),f=file.files[0],up={name:n.value};
