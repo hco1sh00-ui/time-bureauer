@@ -69,6 +69,24 @@ button.slot:disabled{border-color:#d5d8e0;background:#eef0f4;color:var(--dim);cu
 .slot small{position:absolute;right:5px;bottom:1px;font-size:.75rem;font-weight:700}
 .slot img{width:70%;height:70%;margin:0;border-radius:8px}
 .toast{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:8;width:max-content;max-width:92%;background:var(--navy);color:#fff;border:2px solid var(--gold);border-radius:999px;padding:8px 20px}
+#acts{position:absolute;left:50%;bottom:calc(132px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;white-space:nowrap}
+#acts .hud{position:static;transform:none;margin:0}
+.steps{display:flex;gap:10px;font-size:2rem}
+.steps span{opacity:0;animation:step .5s forwards}
+.steps span:nth-child(odd){margin-top:28px}
+.steps span{rotate:90deg;filter:brightness(0) invert(1)}
+@keyframes step{to{opacity:1}}
+.boss{font-size:5rem;animation:bob .9s ease-in-out infinite alternate}
+#panel .card.wide{width:min(100%,900px)}
+.tree{display:flex;gap:24px;overflow:auto;max-height:62dvh;padding:12px;align-items:flex-start;background:radial-gradient(#d5d8e0 1px,transparent 1px) 0 0/18px 18px}
+.branch{flex:none;margin:0 auto}
+.tn{display:flex;flex-direction:column;align-items:center}
+.kids{display:flex;gap:12px;align-items:flex-start;border-top:0}
+.kids>.tn::before{content:"";width:4px;height:28px;background:var(--gold)}
+.node{width:170px;background:#fff;border:3px solid var(--gold);border-radius:20px;padding:10px;display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+.node.done{background:var(--navy);color:#fff}
+.node.lock{border-color:#c8ccd4;color:var(--dim)}
+.node em{font-style:normal}
 </style></head><body>
 <main id="main"><div class="center">불러오는 중…</div></main>
 <div id="panel" hidden><div class="card"><div id="box"></div><button id="close">닫기</button></div></div>
@@ -106,12 +124,35 @@ async function search(){
   o.querySelector('button').onclick=()=>{o.remove();home()};
 }
 let chatCh,news;
-function watch(){news??=db.channel('news').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},({new:m})=>{if(m.user_id)return;
+function watch(){news??=db.channel('news').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},({new:m})=>{if(m.user_id)return;if(m.body.includes('크리쳐')&&panel.hidden&&$('stage')&&!$('search')&&!$('vn'))home();
   const t=document.createElement('div');t.className='toast';t.textContent=m.body;document.body.append(t);setTimeout(()=>t.remove(),7000)}).subscribe()}
 const ICON={'고철':'🔩','유리 조각':'🔷','톱니':'⚙️','회복약':'🧪','돋보기':'🔍','빛바랜 일기 조각':'📜','태엽 장치':'🕰️','시간 렌즈':'🔮','알 수 없는 설계도':'🗞️','차원문 설계도':'🌀'};
 function puzzle(P){
   open(`<h2>기억의 퍼즐 ${P.length} / 24</h2><div class="grid four">${Array.from({length:24},(_,i)=>`<button class="slot" data-n="${i+1}" ${P.some(c=>c.no===i+1)?'':'disabled'}>${P.some(c=>c.no===i+1)?'🧩':'?'}<small>${i+1}</small></button>`).join('')}</div><div id="memo"></div>`);
   box.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const c=P.find(c=>c.no===+b.dataset.n);$('memo').innerHTML=`<div class="row"><b>단서 조각 ${c.no}</b><p style="white-space:pre-wrap">${esc(c.content)}</p><small>발견: ${esc(c.finder)}</small></div>`;$('memo').scrollIntoView({behavior:'smooth'})});
+}
+async function battle(){
+  const b=await rpc('boss_state');
+  if(!b){open('<h2>전투</h2><p>크리쳐가 사라졌어요.</p>');return home()}
+  open(`<div class="boss">👾</div><h2>크리쳐 출현</h2>${bar(b.hp,b.max)}<p>체력 ${b.hp} / ${b.max} · ${left(b.ends)} 뒤 도주</p><p>아군 공격력 <b>${b.atk}</b><br><small>참여: ${esc(b.names)||'없음'}</small></p><p>내 체력 ${stamina(await myRow())}</p>`+
+  (b.out?'<p>쓰러졌어요. 이번 전투에는 다시 참여할 수 없어요.</p>':b.joined?'<button id="hit">공격하기</button>':'<button id="join">전투 참여</button>')+'<button id="re">새로고침</button><br>');
+  const go=async f=>{const m=await rpc(f);if(m)alert(m);await home();battle()};
+  if($('hit'))$('hit').onclick=()=>go('attack_boss');if($('join'))$('join').onclick=()=>go('join_boss');$('re').onclick=battle;
+}
+async function tree(){
+  await rpc('settle');me=await myRow();
+  const [J,K,U,o,r]=await Promise.all([run(db.from('projects').select().order('tier')),run(db.from('skills').select().order('name')),run(db.from('user_skills').select()),ongoing(),run(db.from('research_state').select().single())]);
+  const has=n=>U.some(u=>u.skill===n);
+  const node=(name,info,done,ready,act,kids,state)=>`<div class="tn"><div class="node ${done?'done':ready?'ready':'lock'}"><b>${esc(name)}</b><small>${info}</small>${done?'<em>완료</em>':state?`<em>${state}</em>`:ready?`<button ${act}>시작</button>`:'<em>🔒 잠김</em>'}</div>${kids?`<div class="kids">${kids}</div>`:''}</div>`;
+  const chain=(kind,lv,effect,i=0,L=J.filter(j=>j.tier&&j.kind===kind))=>{const j=L[i];if(!j)return'';
+    return node(j.name,`${effect}<br>${j.hours}시간 · ${costs(j.cost)}<br>연구 Lv.${j.min_level} · 연구 스탯 ${j.min_stat}`,lv>=j.tier,!o&&j.tier===lv+1&&me.research>=j.min_stat&&r.level>=j.min_level,`data-p="${j.id}"`,chain(kind,lv,effect,i+1,L),o?.project_id===j.id?'진행 중 · '+left(o.ends_at):'')};
+  const craftNode=k=>node(k.name,costs(k.cost)+(k.requires?'<br>선행: '+esc(k.requires):''),has(k.name),!k.requires||has(k.requires),`data-l="${esc(k.name)}"`,K.filter(x=>x.requires===k.name).map(craftNode).join(''));
+  const col=(t,h)=>`<div class="branch"><h2>${t}</h2>${h}</div>`;
+  open(`<h2>스킬 트리</h2><div class="tree">${col('🔍 관찰',chain(null,me.search_lv,'조사 시간 -1초'))}${col('⚔️ 전투',chain('atk',me.atk_lv,'공격력 +5'))}${col('🛠️ 세공',K.filter(k=>!k.requires).map(craftNode).join(''))}${col('⏳ 시간',chain('auto',me.auto_ok?1:0,'자동 조사 해금'))}</div>`);
+  box.parentNode.classList.add('wide');
+  const go=async(f,a)=>{await act(f,a);tree()};
+  box.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go('start_research',{j:+b.dataset.p}));
+  box.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>go('learn_skill',{n:b.dataset.l}));
 }
 const camp=()=>here()?.sort===1;
 const stats=p=>Object.entries(STATS).map(([k,n])=>n+' '+p[k]).join(' / ');
@@ -119,7 +160,7 @@ const stamina=p=>Math.min(50+p.vit*10,Math.max(p.stamina+Math.floor((Date.now()-
 async function run(q){const r=await q;if(r.error){alert(r.error.message);throw r.error}return r.data}
 const rpc=(f,a)=>run(db.rpc(f,a));
 const card=h=>main.innerHTML=`<div class="center"><div class="card">${h}</div></div>`;
-const open=h=>{box.innerHTML=h;panel.hidden=false};
+const open=h=>{box.parentNode.classList.remove('wide');box.innerHTML=h;panel.hidden=false};
 $('close').onclick=()=>{if(leaving){const f=leaving;leaving=null;return f()}if(chatCh){db.removeChannel(chatCh);chatCh=null}panel.hidden=true};
 const logout=async()=>{await db.auth.signOut();location.reload()};
 const myRow=()=>run(db.from('profiles').select().eq('id',uid).maybeSingle());
@@ -178,42 +219,49 @@ function create(){
 const here=()=>places.find(p=>p.id===me.location_id)||places[0];
 async function home(){
   watch();
+  await rpc('settle');
   let [row,o,npc,spot]=await Promise.all([myRow(),ongoing(),run(db.from('npc').select().single()),rpc('npc_location')]);
-  if(o&&new Date(o.ends_at)<=Date.now()){await rpc('settle');[row,o]=await Promise.all([myRow(),ongoing()])}else run(db.rpc('settle'));
+  if(o&&new Date(o.ends_at)<=Date.now()){await rpc('settle');[row,o]=await Promise.all([myRow(),ongoing()])};
   me=row;
   if(!me.seen_gate){const t=await rpc('gate_story');if(t){panel.hidden=true;return play(t.split('\n\n'),async()=>{await run(db.from('profiles').update({seen_gate:true}).eq('id',uid));home()})}}
+  if(!me.seen_end){const t=await rpc('end_story');if(t){panel.hidden=true;return play(t.split('\n\n'),async()=>{await run(db.from('profiles').update({seen_end:true}).eq('id',uid));home()})}}
+  const boss=await rpc('boss_state'),au=await run(db.from('auto').select().maybeSingle());
   const l=here();
   main.innerHTML=`<div id="stage">${l?.image_url?'':'<div class="tower"></div>'}
-  <button class="hud" id="bp">${face(me)}<span>${tag(me)}${esc(me.name)}<br><small>체력 ${stamina(me)} / ${50+me.vit*10}</small>${bar(stamina(me),50+me.vit*10)}${o?'<small>🔬 연구 중 · '+left(o.ends_at)+'</small>':''}</span></button>${camp()?'<button class="hud" id="camp">⛺ 베이스캠프</button>':''}
+  <button class="hud" id="bp">${face(me)}<span>${tag(me)}${esc(me.name)}<br><small>체력 ${stamina(me)} / ${50+me.vit*10}</small>${bar(stamina(me),50+me.vit*10)}${o?'<small>🔬 연구 중 · '+left(o.ends_at)+'</small>':''}</span></button><div id="acts">${boss?'<button class="hud" id="bt">⚔️ 크리쳐 출현!</button>':''}${au?`<button class="hud" id="ax">⏹ 자동 조사 중지 (${au.count}회)</button>`:`<button class="hud" id="sc">🔎 조사하기</button>${me.auto_ok?'<button class="hud" id="ag">⏳ 자동 조사 시작</button>':''}`}${camp()?'<button class="hud" id="camp">⛺ 베이스캠프</button>':''}
   <button class="hud" id="bm">🗺️ 지도</button><button class="hud" id="bc">💬 대화</button><button class="hud" id="bi">🎒 소지품</button>
-  ${spot===l?.id?`<button class="hud" id="camp2">🧳 ${esc(me.traded?npc.name:'낯선 사람')}</button>`:''}<div id="place">${esc(l?.name)}</div></div>`;
+  ${spot===l?.id?`<button class="hud" id="camp2">🧳 ${esc(me.traded?npc.name:'낯선 사람')}</button>`:''}</div><div id="place">현 위치 : ${esc(l?.name)}</div></div>`;
   if(l?.image_url)$('stage').style.backgroundImage=`url("${encodeURI(l.image_url)}")`;
-  $('bp').onclick=profile;if($('camp'))$('camp').onclick=base;if($('camp2'))$('camp2').onclick=shop;$('bm').onclick=map;$('bc').onclick=chat;$('bi').onclick=bag;
+  if($('ax'))$('ax').onclick=async()=>{await rpc('stop_auto');home()};if($('ag'))$('ag').onclick=async()=>{await rpc('start_auto');home()};if($('sc'))$('sc').onclick=async e=>{e.target.disabled=true;try{await search()}finally{e.target.disabled=false}};if($('bt'))$('bt').onclick=battle;$('bp').onclick=profile;if($('camp'))$('camp').onclick=base;if($('camp2'))$('camp2').onclick=shop;$('bm').onclick=map;$('bc').onclick=chat;$('bi').onclick=bag;
 }
 async function base(){
   await rpc('settle');
-  const [o,J,r,R]=await Promise.all([ongoing(),run(db.from('projects').select().order('id')),run(db.from('research_state').select().single()),run(db.from('recipes').select())]);
-  const P=await rpc('puzzle');
-  open(`<h2>베이스캠프</h2>${P.length?'<button id="pz">🧩 기억의 퍼즐</button>':''}<h2>공동 연구 Lv.${r.level}</h2>${bar(r.progress,100)}${o?`<p>🔬 ${esc(J.find(j=>j.id===o.project_id)?.name)} 진행 중<br>남은 시간 ${left(o.ends_at)}<br><small>연구 중에는 조사 체력이 15 들어요.</small></p>`:J.filter(j=>!j.tier||j.tier===me.search_lv+1).map(j=>`<div class="row"><b>${esc(j.name)}</b> (${j.hours}시간, ${j.tier?'개인: 조사 시간 -1초':'진행도 +'+j.reward})<br><small>연구 ${j.min_stat} 이상 · Lv.${j.min_level} 이상<br>${costs(j.cost)}</small><br><button data-p="${j.id}">시작하기</button></div>`).join('')}<h2>제작</h2>`+
-  R.map(x=>`<div class="row"><b>${esc(x.name)}</b><br><small>${Object.entries(x.cost).map(([k,n])=>esc(k)+' '+n).join(', ')}</small><br><button data-c="${esc(x.name)}">만들기</button></div>`).join('')+'<h2>휴식</h2><button id="rt">쉬기 (30분마다 체력 25)</button><br>');
+  const [o,J,r,R]=await Promise.all([ongoing(),run(db.from('projects').select().order('id')),run(db.from('research_state').select().single()),run(db.from('recipes').select())]),[K,U]=await Promise.all([run(db.from('skills').select().order('name')),run(db.from('user_skills').select())]),has=n=>U.some(u=>u.skill===n);
+  const P=await rpc('puzzle'),Q=await run(db.from('repair').select().order('item')),gate=r.gate_found&&r.level>=50;
+  open(`<h2>베이스캠프</h2><button id="tr">🌳 스킬 트리</button>${P.length?'<button id="pz">🧩 기억의 퍼즐</button>':''}<h2>공동 연구 Lv.${r.level}</h2>${bar(r.progress,100)}${o?`<p>🔬 ${esc(J.find(j=>j.id===o.project_id)?.name)} 진행 중<br>남은 시간 ${left(o.ends_at)}<br><small>연구 중에는 조사 체력이 15 들어요.</small></p>`:J.filter(j=>!j.tier).map(j=>`<div class="row"><b>${esc(j.name)}</b> (${j.hours}시간, ${j.kind==='atk'?'개인: 공격력 +5':j.tier?'개인: 조사 시간 -1초':'진행도 +'+j.reward})<br><small>연구 ${j.min_stat} 이상 · Lv.${j.min_level} 이상<br>${costs(j.cost)}</small><br><button data-p="${j.id}">시작하기</button></div>`).join('')}<h2>제작</h2>`+
+  R.map(x=>`<div class="row"><b>${esc(x.name)} ×${x.qty}</b><br><small>${costs(x.cost)}${x.skill?' · 기술: '+esc(x.skill):''}${x.min_level?' · Lv.'+x.min_level:''}</small><br><button data-c="${esc(x.name)}" ${(x.skill&&!has(x.skill))||r.level<x.min_level?'disabled':''}>만들기</button></div>`).join('')+(r.gate_found?`<h2>차원문 복구</h2>${gate?'':'<p>연구 Lv.50이 되어야 납품할 수 있어요.</p>'}`+Q.map(q=>`<div class="row"><b>${esc(q.item)}</b> ${q.have} / ${q.need}${bar(q.have,q.need)}<button data-g="${esc(q.item)}" ${!gate||q.have>=q.need?'disabled':''}>가진 만큼 납품</button></div>`).join(''):'')+'<h2>휴식</h2><button id="rt">쉬기 (30분마다 체력 25)</button><br>');
+  $('tr').onclick=tree;
   if($('pz'))$('pz').onclick=()=>puzzle(P);
   const go=async(f,a)=>{await act(f,a);await home();base()};
   box.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go('start_research',{j:+b.dataset.p}));$('rt').onclick=()=>go('take_rest');
+  box.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>go('donate',{i:b.dataset.g}));
+  box.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>go('learn_skill',{n:b.dataset.l}));
   box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>go('craft',{i:b.dataset.c}));
 }
 function map(){
-  open('<h2>지도</h2>'+places.map(p=>`<div class="row">${esc(p.name)} <button data-go="${p.id}">이동</button></div>`).join('')+'<button id="g">현재 위치 조사하기 (체력 10)</button><br>');
-  box.querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{await run(db.from('profiles').update({location_id:+b.dataset.go}).eq('id',uid));panel.hidden=true;home()});
-  $('g').onclick=async()=>{$('g').disabled=true;try{await search()}catch(e){$('g').disabled=false}};
+  open('<h2>지도</h2>'+places.map(p=>`<div class="row">${esc(p.name)} ${p.id===here().id?'(현 위치)':`<button data-go="${p.id}">이동</button>`}</div>`).join(''));
+  box.querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{await run(db.from('profiles').update({location_id:+b.dataset.go}).eq('id',uid));panel.hidden=true;
+    const o=document.createElement('div');o.id='search';o.innerHTML=`<div class="steps">${[0,1,2,3,4,5].map(i=>`<span style="animation-delay:${i*.3}s">👣</span>`).join('')}</div><p>${esc(places.find(p=>p.id==b.dataset.go)?.name)}(으)로 이동하는 중…</p>`;
+    document.body.append(o);await new Promise(r=>setTimeout(r,2000));await home();o.remove()});
 }
 async function bag(){
-  const [inv,G]=await Promise.all([run(db.from('inventory').select().eq('user_id',uid).order('item')),run(db.from('item_images').select())]);
-  const pic=n=>{const g=G.find(g=>g.name===n);return g?`<img src="${esc(g.image_url)}" alt="${esc(n)}">`:ICON[n]||'📦'};
+  const [inv,G,D]=await Promise.all([run(db.from('inventory').select().eq('user_id',uid).order('item')),run(db.from('item_images').select()),run(db.from('items').select())]);const info=n=>D.find(d=>d.name===n);
+  const pic=n=>{const g=G.find(g=>g.name===n);return g?`<img src="${esc(g.image_url)}" alt="${esc(n)}">`:info(n)?.emoji||ICON[n]||'📦'};
   open(`<h2>소지품</h2><div class="grid">${Array.from({length:Math.max(20,Math.ceil(inv.length/5)*5)},(_,k)=>{const i=inv[k];return i?`<button class="slot" data-k="${k}" title="${esc(i.item)}" aria-label="${esc(i.item)} ${i.qty}개">${pic(i.item)}<small>x${i.qty}</small></button>`:'<div class="slot"></div>'}).join('')}</div><div id="info"></div>`);
   box.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{const i=inv[el.dataset.k];
-    $('info').innerHTML=`<p><b>${esc(i.item)}</b> × ${i.qty}</p>${i.item==='알 수 없는 설계도'?'<button id="dec">해독하기</button>':''}${i.item==='회복약'?'<button id="use">사용</button>':''}<button id="drop">1개 버리기</button>`;
+    $('info').innerHTML=`<p><b>${esc(i.item)}</b> × ${i.qty}</p>${i.item==='알 수 없는 설계도'?'<button id="dec">해독하기</button>':''}${info(i.item)?.heal>0?'<button id="use">사용</button>':''}<button id="drop">1개 버리기</button>`;
     if($('dec'))$('dec').onclick=async()=>{alert(await rpc('decode_plan'));panel.hidden=true;home()};
-    if($('use'))$('use').onclick=async()=>{await rpc('use_potion');await home();bag()};
+    if($('use'))$('use').onclick=async()=>{await rpc('use_potion',{i:i.item});await home();bag()};
     $('drop').onclick=async()=>{await rpc('drop_item',{i:i.item});bag()}});
 }
 async function profile(){
@@ -238,17 +286,33 @@ function chat(){
   $('send').onclick=async()=>{if(!v('msg').trim())return;await run(db.from('messages').insert({user_id:uid,body:v('msg')}));$('msg').value='';load()};
   chatCh=db.channel('chat').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},load).subscribe();load();
 }
+const ED={items:['물품','name',['name','이름'],['emoji','이모지'],['heal','체력 회복량','n']],
+  drops:['장소별 획득물','id',['location_id','장소','l'],['item','물품'],['weight','나올 비중','n'],['min_qty','최소 개수','n'],['max_qty','최대 개수','n']],
+  recipes:['제작법','name',['name','결과물'],['qty','개수','n'],['cost','재료 (예: 고철:3, 종이:1)','c'],['skill','필요 개인 기술'],['min_level','필요 연구 Lv','n']],
+  skills:['개인 기술','name',['name','이름'],['requires','선행 기술'],['cost','재료','c']],
+  trades:['상인 교환','id',['item','물품'],['cost','재료','c'],['min_level','필요 연구 Lv','n']],
+  locations:['장소별 단서 배율','id',['name','장소'],['clue_mult','배율','n']]};
+function editor(E,L){
+  const input=([c,label,type],v)=>`<div>${label} `+(type==='l'?`<select data-c="${c}"><option value="">모든 장소</option>${L.map(l=>`<option value="${l.id}" ${l.id===v?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`
+    :`<input data-c="${c}" value="${esc(type==='c'&&v?Object.entries(v).map(x=>x.join(':')).join(', '):v)}">`)+'</div>';
+  return Object.entries(ED).map(([t,[title,key,...F]])=>`<h2>${title}</h2>`+[...E[t],...(t==='locations'?[]:[null])].map(r=>`<details class="row" data-t="${t}" data-key="${esc(r?.[key])}"><summary>${r?esc(r.name||r.item)+(t==='drops'?' · '+esc(L.find(l=>l.id===r.location_id)?.name||'모든 장소'):''):'+ 새로 추가'}</summary>${F.map(f=>input(f,r?.[f[0]])).join('')}<button data-s>저장</button>${r&&t!=='locations'?'<button data-x>삭제</button>':''}</details>`).join('')).join('');
+}
+function bindEditor(){
+  main.querySelectorAll('details[data-t]').forEach(d=>{const {t,key}=d.dataset,[,k,...F]=ED[t];
+    d.querySelector('[data-s]').onclick=async()=>{const row=Object.fromEntries(F.map(([c,,type])=>{const x=d.querySelector(`[data-c="${c}"]`).value.trim();return[c,type==='c'?parse(x):type==='n'?+x||0:x||null]}));
+      await run(key?db.from(t).update(row).eq(k,key):db.from(t).insert(row));admin()};
+    const x=d.querySelector('[data-x]');if(x)x.onclick=async()=>{if(confirm('삭제할까요?')){await run(db.from(t).delete().eq(k,key));admin()}}});
+}
 async function admin(){
-  const A=await rpc('list_accounts'),C=await run(db.from('clues').select().order('no')),W=await run(db.from('game').select().single());
+  const E=Object.fromEntries(await Promise.all(Object.keys(ED).map(async t=>[t,await run(db.from(t).select().order(ED[t][1]))]))),A=await rpc('list_accounts'),C=await run(db.from('clues').select().order('no')),W=await run(db.from('game').select().single());
   const [P,S,I,L,M,[N],T,R,G]=await Promise.all(['profiles','secrets','inventory','locations','milestones','npc','trades','recipes','item_images'].map(t=>run(db.from(t).select())));
   L.sort((a,b)=>a.sort-b.sort);
   card(`<h2>지급과 압수</h2><select id="who"><option value="">전원</option>${P.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><input id="item" placeholder="물품 이름"><input id="qty" type="number" value="1"><button id="give">적용하기</button><br><small>압수는 음수를 입력하세요.</small>
   <h2>이벤트</h2><input id="em" placeholder="알림 문구"><div>체력 변화 <input id="ed" type="number" value="-10"></div><div>인원(0=전원) <input id="en" type="number" value="0"></div><button id="ev">발생시키기</button>
-  <h2>칭호와 기억 조건</h2>`+M.map(m=>`<div class="row">${{gathers:'조사',crafts:'제작',researches:'연구'}[m.kind]} ${m.goal}회: ${esc(m.title)} ${esc(m.memory)}<br><button data-del="${m.id}">삭제</button></div>`).join('')+`<select id="mk"><option value="gathers">조사</option><option value="crafts">제작</option><option value="researches">연구</option></select><input id="mg" type="number" min="1" placeholder="횟수"><input id="mt" placeholder="칭호(선택)"><textarea id="mm" placeholder="기억 조각(선택)"></textarea><button id="ma">조건 추가</button><h2>기억의 단서</h2><p><small>${W.started_at?'시작: '+new Date(W.started_at).toLocaleString('ko-KR'):'아직 시작 전 (단서가 나오지 않아요)'} · 발견 ${C.filter(c=>c.found_at).length}/24</small></p>${W.started_at?'':'<button id="gst">게임 시작</button>'}
+  <h2>칭호와 기억 조건</h2>`+M.map(m=>`<div class="row">${{gathers:'조사',crafts:'제작',researches:'연구'}[m.kind]} ${m.goal}회: ${esc(m.title)} ${esc(m.memory)}<br><button data-del="${m.id}">삭제</button></div>`).join('')+`<select id="mk"><option value="gathers">조사</option><option value="crafts">제작</option><option value="researches">연구</option></select><input id="mg" type="number" min="1" placeholder="횟수"><input id="mt" placeholder="칭호(선택)"><textarea id="mm" placeholder="기억 조각(선택)"></textarea><button id="ma">조건 추가</button><h2>크리쳐</h2><button id="sp">지금 출현시키기</button><h2>기억의 단서</h2><p><small>${W.started_at?'시작: '+new Date(W.started_at).toLocaleString('ko-KR'):'아직 시작 전 (단서가 나오지 않아요)'} · 발견 ${C.filter(c=>c.found_at).length}/24</small></p>${W.started_at?'':'<button id="gst">게임 시작</button>'}
   <details class="row"><summary>단서 내용 입력 (1~12 처음부터, 13~24 2주 뒤)</summary>${C.map(c=>`<div>${c.no}번 ${c.found_at?'(발견됨)':''}<textarea data-clue="${c.no}" rows="2">${esc(c.content)}</textarea></div>`).join('')}<button id="cs">단서 저장</button></details><h2>상인 NPC</h2><small>교환 후 표시 이름 (위치는 매일 무작위)</small><input id="nn" value="${esc(N.name)}"><div>스탠딩 <input id="ni" type="file" accept="image/png,image/jpeg,image/webp"></div>`+
   [['first','첫 발견'],['talk','대화 (한 줄에 하나)'],['success','교환 성공'],['lack','자원 부족'],['leave','교환 없이 나감'],['bye','교환 후 배웅']].map(([k,t])=>`<div>${t}<textarea id="l_${k}" rows="${k==='talk'?5:2}">${esc([].concat(N.lines[k]||'').join('\n'))}</textarea></div>`).join('')+`<button id="ns">NPC 저장</button>
-  <h2>제작법과 교환</h2>${R.map(x=>`<div class="row">제작 ${esc(x.name)}: ${costs(x.cost)} <button data-rm="recipes|name|${esc(x.name)}">삭제</button></div>`).join('')}${T.map(x=>`<div class="row">교환 ${esc(x.item)} (연구 Lv.${x.min_level}): ${costs(x.cost)} <button data-rm="trades|id|${x.id}">삭제</button></div>`).join('')}
-  <input id="ri" placeholder="얻는 물품"><input id="rc" placeholder="재료 예: 톱니:3, 고철:2"><input id="rl" type="number" value="1" placeholder="필요 연구 레벨"><br><button id="ar">제작법 추가</button><button id="at">교환 추가</button><h2>물품 이미지</h2><p><small>등록됨: ${G.map(g=>esc(g.name)).join(', ')||'없음'}</small></p><input id="gn" placeholder="물품 이름"><input id="gf" type="file" accept="image/png,image/jpeg,image/webp"><button id="gs">이미지 저장</button><h2>칭호 효과</h2><input id="tn" placeholder="칭호 이름"><select id="te">${Object.entries(EFF).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><input id="tc" type="number" min="0" max="100" value="10" placeholder="확률(%)"><button id="ts">효과 저장</button><h2>지도 장소</h2>`+L.map(l=>`<div class="row" data-loc="${l.id}"><input value="${esc(l.name)}"><input type="file" accept="image/png,image/jpeg,image/webp"><button>저장하기</button></div>`).join('')+
+  ${editor(E,L)}<h2>칭호 효과</h2><input id="tn" placeholder="칭호 이름"><select id="te">${Object.entries(EFF).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><input id="tc" type="number" min="0" max="100" value="10" placeholder="확률(%)"><button id="ts">효과 저장</button><h2>지도 장소</h2>`+L.map(l=>`<div class="row" data-loc="${l.id}"><input value="${esc(l.name)}"><input type="file" accept="image/png,image/jpeg,image/webp"><button>저장하기</button></div>`).join('')+
   `<input id="newloc" placeholder="새 장소 이름"><button id="add">장소 추가</button><h2>캐릭터</h2>`+P.map(p=>`<details class="row" data-id="${p.id}"><summary>${face(p)}${esc(p.name)}</summary>
   <div>이름 <input data-f="n" value="${esc(p.name)}"></div>${Object.entries(STATS).map(([k,n])=>`<div>${n} <input type="number" data-f="${k[0]}" value="${p[k]}"></div>`).join('')}
   <div>체력 <input type="number" data-f="st" value="${stamina(p)}"></div><label><input type="checkbox" data-f="reset" ${p.can_reset?'checked':''}> 능력치 재분배 1회 허용</label>
@@ -272,6 +336,7 @@ async function admin(){
     await rpc('admin_save',{target:d.dataset.id,n:g('n').value,e:+g('e').value,d:+g('d').value,r:+g('r').value,v:+g('v').value,st:+g('st').value,reset:g('reset').checked,story_text:g('s').value});
     await rpc('set_mission',{target:d.dataset.id,m:g('m').value});alert('저장했어요')});
   if($('gst'))$('gst').onclick=async()=>{if(!confirm('지금부터 2주를 셉니다. 시작할까요?'))return;await run(db.from('game').update({started_at:new Date().toISOString()}).eq('id',1));admin()};
+  $('sp').onclick=async()=>{await rpc('spawn_boss');alert('출현 처리했어요')};
   $('cs').onclick=async()=>{await run(db.from('clues').upsert([...main.querySelectorAll('[data-clue]')].map(t=>({no:+t.dataset.clue,content:t.value.trim()}))));alert('저장했어요')};
   $('ns').onclick=async()=>{const lines=Object.fromEntries(['first','success','lack','leave','bye'].map(k=>[k,v('l_'+k)]));lines.talk=v('l_talk').split('\n').filter(x=>x.trim());
     const up={name:v('nn'),lines},f=$('ni').files[0];
@@ -280,9 +345,7 @@ async function admin(){
   $('gs').onclick=async()=>{const f=$('gf').files[0];if(!f||!v('gn').trim())return alert('이름과 파일을 넣어 주세요');
     const path='item-'+Date.now();await run(db.storage.from('maps').upload(path,f));
     await run(db.from('item_images').upsert({name:v('gn').trim(),image_url:db.storage.from('maps').getPublicUrl(path).data.publicUrl}));admin()};
-  $('ar').onclick=async()=>{await run(db.from('recipes').upsert({name:v('ri').trim(),cost:parse(v('rc'))}));admin()};
-  $('at').onclick=async()=>{await run(db.from('trades').insert({item:v('ri').trim(),cost:parse(v('rc')),min_level:+v('rl')}));admin()};
-  main.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{const [t,k,val]=b.dataset.rm.split('|');await run(db.from(t).delete().eq(k,val));admin()});
+  bindEditor();
 }
 addEventListener('hashchange',()=>location.reload());
 start();
