@@ -50,6 +50,14 @@ h2{border:0}
 @media(prefers-reduced-motion:reduce){.lens{animation:none}}
 #search .bar{width:min(70%,260px);background:#ffffff33}
 .loot{width:160px;height:160px;border-radius:24px;object-fit:contain;background:#fff;color:var(--navy);font-size:4rem;line-height:160px}
+#vn{position:fixed;inset:0;z-index:3;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:#1f2d5533}
+#vs{position:absolute;left:2%;bottom:0;width:auto;height:82dvh;max-width:70%;border:0;border-radius:0;object-fit:contain;object-position:bottom left;font-size:9rem;display:flex;align-items:flex-end}
+#vd{position:absolute;left:0;right:0;bottom:0;height:calc(170px + env(safe-area-inset-bottom,0px));background:#1f2d55cc;border-top:3px solid var(--gold);color:#fff;text-align:left;padding:14px max(20px,6vw);overflow:auto}
+#vd b{color:#e4c57e}#vd p{margin:6px 0;white-space:pre-line}
+#vc{position:absolute;right:16px;bottom:calc(184px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:stretch}
+#vx{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:1}
+#vt{position:absolute;right:12px;top:64px;bottom:calc(184px + env(safe-area-inset-bottom,0px));width:min(70%,340px);overflow:auto;background:#fffffff0;border-radius:20px;padding:12px}
+#vt[hidden]{display:none}
 </style></head><body>
 <main id="main"><div class="center">불러오는 중…</div></main>
 <div id="panel" hidden><div class="card"><div id="box"></div><button id="close">닫기</button></div></div>
@@ -118,17 +126,26 @@ const parse=t=>Object.fromEntries(t.split(',').map(x=>x.split(':')).filter(x=>+x
 const costs=c=>Object.entries(c).map(([k,n])=>esc(k)+' '+n).join(', ');
 let leaving;
 async function shop(){
-  const n=await run(db.from('npc').select().single()),T=await rpc('shop'),L=n.lines;
-  let traded=false,say=L.talk?.[0]||'';
-  if(!me.met_npc){say=L.first;me.met_npc=true;await run(db.from('profiles').update({met_npc:true}).eq('id',uid))}
-  const draw=()=>{
-    open(`${n.image_url?`<img class="standing" src="${esc(n.image_url)}" alt="">`:''}<h2>${esc(n.name)}</h2><p style="white-space:pre-line">${esc(say)}</p><button id="talk">대화하기</button>`+
-    T.map(t=>`<div class="row"><b>${esc(t.item)}</b><br><small>${costs(t.cost)}</small><br><button data-t="${t.id}">교환하기</button></div>`).join(''));
-    $('talk').onclick=()=>{say=L.talk?.[Math.floor(Math.random()*L.talk.length)]||'…';draw()};
-    box.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{const ok=await rpc('do_trade',{t:+b.dataset.t});traded=traded||ok;say=ok?L.success:L.lack;draw()});
-    leaving=traded?null:()=>open(`<h2>${esc(n.name)}</h2><p>${esc(L.leave)}</p>`);
-  };
-  draw();
+  const n=await run(db.from('npc').select().single()),L=n.lines;
+  let T=await rpc('shop'),traded=false,timer;
+  const o=document.createElement('div');o.id='vn';
+  o.innerHTML=`<button id="vx">나가기</button>${n.image_url?`<img id="vs" src="${esc(n.image_url)}" alt="">`:'<div id="vs">🧥</div>'}<div id="vt" hidden></div><div id="vc"></div><div id="vd"><b></b><p></p></div>`;
+  document.body.append(o);
+  const q=x=>o.querySelector(x),name=()=>me.traded?n.name:'낯선 사람';
+  const say=(text,done)=>{clearInterval(timer);q('#vd b').textContent=name();const c=Array.from(text||'…');let i=0;
+    const end=()=>{clearInterval(timer);q('#vd p').textContent=c.join('');q('#vd').onclick=null;done?.()};
+    q('#vd p').textContent='';q('#vd').onclick=end;timer=setInterval(()=>{q('#vd p').textContent+=c[i++]||'';if(i>=c.length)end()},40)};
+  const menu=()=>{q('#vc').innerHTML='<button id="vb">&gt; 교환하기</button><button id="vk">&gt; 대화하기</button>';
+    q('#vk').onclick=()=>{q('#vc').innerHTML='';say(L.talk?.[Math.floor(Math.random()*L.talk.length)],menu)};
+    q('#vb').onclick=()=>{q('#vc').innerHTML='';q('#vx').hidden=true;list()}};
+  const list=()=>{const t=q('#vt');t.hidden=false;
+    t.innerHTML=T.map(x=>`<div class="row"><b>${esc(x.item)}</b><br><small>${costs(x.cost)}</small><br><button data-t="${x.id}">교환</button></div>`).join('')+'<button id="ve">교환 마치고 나가기</button>';
+    t.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{b.disabled=true;const ok=await rpc('do_trade',{t:+b.dataset.t}).finally(()=>b.disabled=false);if(ok){traded=true;me.traded=true}say(ok?L.success:L.lack)});
+    q('#ve').onclick=leave};
+  const leave=()=>{q('#vt').hidden=true;q('#vc').innerHTML='';q('#vx').hidden=true;
+    say(traded?L.bye:L.leave,()=>{q('#vc').innerHTML='<button id="vz">&gt; 돌아가기</button>';q('#vz').onclick=()=>{o.remove();home()}})};
+  q('#vx').onclick=leave;
+  if(!me.met_npc){me.met_npc=true;await run(db.from('profiles').update({met_npc:true}).eq('id',uid));say(L.first,menu)}else say(L.talk?.[0],menu);
 }
 function create(){
   card(`<h2>${me?'능력치 다시 분배':'캐릭터 만들기'}</h2><p>합계 20, 각 1~10. 이후에는 바꿀 수 없어요.</p>
@@ -140,11 +157,11 @@ const here=()=>places.find(p=>p.id===me.location_id)||places[0];
 async function home(){
   await rpc('settle');me=await myRow();const o=await ongoing();
   if(!me.seen_gate){const t=await rpc('gate_story');if(t){panel.hidden=true;return play(t.split('\n\n'),async()=>{await run(db.from('profiles').update({seen_gate:true}).eq('id',uid));home()})}}
-  const l=here(),npc=await run(db.from('npc').select().single());
+  const l=here(),npc=await run(db.from('npc').select().single()),spot=await rpc('npc_location');
   main.innerHTML=`<div id="stage">${l?.image_url?'':'<div class="tower"></div>'}
   <button class="hud" id="bp">${face(me)}<span>${tag(me)}${esc(me.name)}<br><small>체력 ${stamina(me)} / ${50+me.vit*10}</small>${bar(stamina(me),50+me.vit*10)}${o?'<small>🔬 연구 중 · '+left(o.ends_at)+'</small>':''}</span></button>${camp()?'<button class="hud" id="camp">⛺ 베이스캠프</button>':''}
   <button class="hud" id="bm">🗺️ 지도</button><button class="hud" id="bc">💬 대화</button><button class="hud" id="bi">🎒 소지품</button>
-  ${npc.location_id===l?.id?`<button class="hud" id="camp2">🧳 ${esc(npc.name)}</button>`:''}<div id="place">${esc(l?.name)}</div></div>`;
+  ${spot===l?.id?`<button class="hud" id="camp2">🧳 ${esc(me.traded?npc.name:'낯선 사람')}</button>`:''}<div id="place">${esc(l?.name)}</div></div>`;
   if(l?.image_url)$('stage').style.backgroundImage=`url("${encodeURI(l.image_url)}")`;
   $('bp').onclick=profile;if($('camp'))$('camp').onclick=base;if($('camp2'))$('camp2').onclick=shop;$('bm').onclick=map;$('bc').onclick=chat;$('bi').onclick=bag;
 }
@@ -197,8 +214,8 @@ async function admin(){
   L.sort((a,b)=>a.sort-b.sort);
   card(`<h2>지급과 압수</h2><select id="who"><option value="">전원</option>${P.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><input id="item" placeholder="물품 이름"><input id="qty" type="number" value="1"><button id="give">적용하기</button><br><small>압수는 음수를 입력하세요.</small>
   <h2>이벤트</h2><input id="em" placeholder="알림 문구"><div>체력 변화 <input id="ed" type="number" value="-10"></div><div>인원(0=전원) <input id="en" type="number" value="0"></div><button id="ev">발생시키기</button>
-  <h2>칭호와 기억 조건</h2>`+M.map(m=>`<div class="row">${{gathers:'조사',crafts:'제작',researches:'연구'}[m.kind]} ${m.goal}회: ${esc(m.title)} ${esc(m.memory)}<br><button data-del="${m.id}">삭제</button></div>`).join('')+`<select id="mk"><option value="gathers">조사</option><option value="crafts">제작</option><option value="researches">연구</option></select><input id="mg" type="number" min="1" placeholder="횟수"><input id="mt" placeholder="칭호(선택)"><textarea id="mm" placeholder="기억 조각(선택)"></textarea><button id="ma">조건 추가</button><h2>상인 NPC</h2><input id="nn" value="${esc(N.name)}"><select id="nl">${L.map(l=>`<option value="${l.id}" ${l.id===N.location_id?'selected':''}>${esc(l.name)}</option>`).join('')}</select><div>스탠딩 <input id="ni" type="file" accept="image/png,image/jpeg,image/webp"></div>`+
-  [['first','첫 발견'],['talk','대화 (한 줄에 하나)'],['success','교환 성공'],['lack','자원 부족'],['leave','교환 없이 나감']].map(([k,t])=>`<div>${t}<textarea id="l_${k}" rows="${k==='talk'?5:2}">${esc([].concat(N.lines[k]||'').join('\n'))}</textarea></div>`).join('')+`<button id="ns">NPC 저장</button>
+  <h2>칭호와 기억 조건</h2>`+M.map(m=>`<div class="row">${{gathers:'조사',crafts:'제작',researches:'연구'}[m.kind]} ${m.goal}회: ${esc(m.title)} ${esc(m.memory)}<br><button data-del="${m.id}">삭제</button></div>`).join('')+`<select id="mk"><option value="gathers">조사</option><option value="crafts">제작</option><option value="researches">연구</option></select><input id="mg" type="number" min="1" placeholder="횟수"><input id="mt" placeholder="칭호(선택)"><textarea id="mm" placeholder="기억 조각(선택)"></textarea><button id="ma">조건 추가</button><h2>상인 NPC</h2><small>교환 후 표시 이름 (위치는 매일 무작위)</small><input id="nn" value="${esc(N.name)}"><div>스탠딩 <input id="ni" type="file" accept="image/png,image/jpeg,image/webp"></div>`+
+  [['first','첫 발견'],['talk','대화 (한 줄에 하나)'],['success','교환 성공'],['lack','자원 부족'],['leave','교환 없이 나감'],['bye','교환 후 배웅']].map(([k,t])=>`<div>${t}<textarea id="l_${k}" rows="${k==='talk'?5:2}">${esc([].concat(N.lines[k]||'').join('\n'))}</textarea></div>`).join('')+`<button id="ns">NPC 저장</button>
   <h2>제작법과 교환</h2>${R.map(x=>`<div class="row">제작 ${esc(x.name)}: ${costs(x.cost)} <button data-rm="recipes|name|${esc(x.name)}">삭제</button></div>`).join('')}${T.map(x=>`<div class="row">교환 ${esc(x.item)} (연구 Lv.${x.min_level}): ${costs(x.cost)} <button data-rm="trades|id|${x.id}">삭제</button></div>`).join('')}
   <input id="ri" placeholder="얻는 물품"><input id="rc" placeholder="재료 예: 톱니:3, 고철:2"><input id="rl" type="number" value="1" placeholder="필요 연구 레벨"><br><button id="ar">제작법 추가</button><button id="at">교환 추가</button><h2>물품 이미지</h2><p><small>등록됨: ${G.map(g=>esc(g.name)).join(', ')||'없음'}</small></p><input id="gn" placeholder="물품 이름"><input id="gf" type="file" accept="image/png,image/jpeg,image/webp"><button id="gs">이미지 저장</button><h2>칭호 효과</h2><input id="tn" placeholder="칭호 이름"><select id="te">${Object.entries(EFF).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><input id="tc" type="number" min="0" max="100" value="10" placeholder="확률(%)"><button id="ts">효과 저장</button><h2>지도 장소</h2>`+L.map(l=>`<div class="row" data-loc="${l.id}"><input value="${esc(l.name)}"><input type="file" accept="image/png,image/jpeg,image/webp"><button>저장하기</button></div>`).join('')+
   `<input id="newloc" placeholder="새 장소 이름"><button id="add">장소 추가</button><h2>캐릭터</h2>`+P.map(p=>`<details class="row" data-id="${p.id}"><summary>${face(p)}${esc(p.name)}</summary>
@@ -220,8 +237,8 @@ async function admin(){
     const g=f=>d.querySelector(`[data-f="${f}"]`);
     await rpc('admin_save',{target:d.dataset.id,n:g('n').value,e:+g('e').value,d:+g('d').value,r:+g('r').value,v:+g('v').value,st:+g('st').value,reset:g('reset').checked,story_text:g('s').value});
     await rpc('set_mission',{target:d.dataset.id,m:g('m').value});alert('저장했어요')});
-  $('ns').onclick=async()=>{const lines=Object.fromEntries(['first','success','lack','leave'].map(k=>[k,v('l_'+k)]));lines.talk=v('l_talk').split('\n').filter(x=>x.trim());
-    const up={name:v('nn'),location_id:+v('nl'),lines},f=$('ni').files[0];
+  $('ns').onclick=async()=>{const lines=Object.fromEntries(['first','success','lack','leave','bye'].map(k=>[k,v('l_'+k)]));lines.talk=v('l_talk').split('\n').filter(x=>x.trim());
+    const up={name:v('nn'),lines},f=$('ni').files[0];
     if(f){const path='npc-'+Date.now();await run(db.storage.from('maps').upload(path,f));up.image_url=db.storage.from('maps').getPublicUrl(path).data.publicUrl}
     await run(db.from('npc').update(up).eq('id',1));alert('저장했어요')};
   $('gs').onclick=async()=>{const f=$('gf').files[0];if(!f||!v('gn').trim())return alert('이름과 파일을 넣어 주세요');
