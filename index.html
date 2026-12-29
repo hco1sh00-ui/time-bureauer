@@ -198,6 +198,11 @@ async function dex(){
   let x0;$('bk').onpointerdown=e=>x0=e.clientX;$('bk').onpointerup=e=>{const dx=e.clientX-x0;if(Math.abs(dx)>40)show(dx<0?1:-1)};
   show(0);
 }
+function riddle(){
+  open('<h2>상인의 목걸이</h2><p>이 목걸이의 주인은...</p><input id="ans" maxlength="20" autocomplete="off"><br><button id="ok">확인</button><br>');
+  $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('무언가 떠오른 것 같다. 당사자에게 물어보자.')}else alert('아무 일도 일어나지 않았다.')};
+}
+let riddled=false;
 const camp=()=>here()?.sort===1;
 const stats=p=>Object.entries(STATS).map(([k,n])=>n+' '+p[k]).join(' / ');
 const stamina=p=>Math.min(50+p.vit*10,Math.max(p.stamina+Math.floor((Date.now()-new Date(p.stamina_at))/300000),p.rest_until&&new Date(p.rest_until)<=Date.now()?30:0));
@@ -235,7 +240,7 @@ const costs=c=>Object.entries(c).map(([k,n])=>esc(k)+' '+n).join(', ');
 let leaving;
 async function shop(){
   const n=await run(db.from('npc').select().single()),L=n.lines;
-  let T=await rpc('shop'),traded=false,timer;
+  let T=await rpc('shop'),traded=false,timer;const N=await rpc('necklace_state');
   const o=document.createElement('div');o.id='vn';
   o.innerHTML=`<button id="vx">나가기</button>${n.image_url?`<img id="vs" src="${esc(n.image_url)}" alt="">`:'<div id="vs">🧥</div>'}<div id="vt" hidden></div><div id="vc"></div><div id="vd"><b></b><p></p></div>`;
   document.body.append(o);
@@ -243,11 +248,12 @@ async function shop(){
   const say=(text,done)=>{clearInterval(timer);q('#vd b').textContent=name();const c=Array.from(text||'…');let i=0;
     const end=()=>{clearInterval(timer);q('#vd p').textContent=c.join('');q('#vd').onclick=null;done?.()};
     q('#vd p').textContent='';q('#vd').onclick=end;timer=setInterval(()=>{q('#vd p').textContent+=c[i++]||'';if(i>=c.length)end()},40)};
-  const menu=()=>{q('#vc').innerHTML='<button id="vb">&gt; 교환하기</button><button id="vk">&gt; 대화하기</button>';
+  const menu=()=>{q('#vc').innerHTML='<button id="vb">&gt; 교환하기</button><button id="vk">&gt; 대화하기</button>'+(N.mine&&N.solved?'<button id="vn2">&gt; 목걸이에 대해 묻기</button>':'');
+    if($('vn2'))$('vn2').onclick=async()=>{q('#vc').innerHTML='';const line=await rpc('ask_necklace');T=await rpc('shop');say(line,menu)};
     q('#vk').onclick=()=>{q('#vc').innerHTML='';say(L.talk?.[Math.floor(Math.random()*L.talk.length)],menu)};
     q('#vb').onclick=()=>{q('#vc').innerHTML='';q('#vx').hidden=true;list()}};
   const list=()=>{const t=q('#vt');t.hidden=false;
-    t.innerHTML=T.map(x=>`<div class="row"><b>${esc(x.item)}</b><br><small>${costs(x.cost)}</small><br><button data-t="${x.id}">교환</button></div>`).join('')+'<button id="ve">교환 마치고 나가기</button>';
+    t.innerHTML=T.map(x=>`<div class="row"><b>${esc(x.item)}</b><br><small>${x.min_level>1?'연구 Lv.'+x.min_level+' · ':''}${costs(x.cost)}</small><br><button data-t="${x.id}">교환</button></div>`).join('')+'<button id="ve">교환 마치고 나가기</button>';
     t.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{b.disabled=true;const ok=await rpc('do_trade',{t:+b.dataset.t}).finally(()=>b.disabled=false);if(ok){traded=true;me.traded=true}say(ok?L.success:L.lack)});
     q('#ve').onclick=leave};
   const leave=()=>{q('#vt').hidden=true;q('#vc').innerHTML='';q('#vx').hidden=true;
@@ -270,6 +276,8 @@ async function home(){
   me=row;
   if(!me.seen_gate){const t=await rpc('gate_story');if(t){panel.hidden=true;return play(t.split('\n\n'),async()=>{await run(db.from('profiles').update({seen_gate:true}).eq('id',uid));home()})}}
   if(!me.seen_end){const t=await rpc('end_story');if(t){panel.hidden=true;return play(t.split('\n\n'),async()=>{await run(db.from('profiles').update({seen_end:true}).eq('id',uid));home()})}}
+  if(!me.seen_basement){const t=await rpc('basement_story');if(t){panel.hidden=true;return play(t.split('\n\n'),async()=>{await run(db.from('profiles').update({seen_basement:true}).eq('id',uid));home()})}}
+  const N=await rpc('necklace_state');if(N.mine&&!N.solved&&!riddled){riddled=true;setTimeout(riddle,0)}
   const boss=await rpc('boss_state'),au=await run(db.from('auto').select().maybeSingle());
   const l=here();
   main.innerHTML=`<div id="stage">${l?.image_url?'':'<div class="tower"></div>'}
@@ -306,6 +314,7 @@ async function bag(){
   $('dx').onclick=dex;
   box.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{const i=inv[el.dataset.k];
     $('info').innerHTML=`<p><b>${esc(i.item)}</b> × ${i.qty}${heals(i.item)}</p>${i.item==='알 수 없는 설계도'?'<button id="dec">해독하기</button>':''}${info(i.item)?.heal>0?'<button id="use">사용</button>':''}<button id="drop">1개 버리기</button>`;
+    if(i.item==='상인의 목걸이'){$('drop').hidden=true;$('info').insertAdjacentHTML('beforeend','<button id="nk">살펴보기</button>');$('nk').onclick=async()=>{(await rpc('necklace_state')).solved?alert('상인의 것이다.'):riddle()}}
     if($('dec'))$('dec').onclick=async()=>{alert(await rpc('decode_plan'));panel.hidden=true;home()};
     if($('use'))$('use').onclick=async()=>{await rpc('use_potion',{i:i.item});await home();bag()};
     $('drop').onclick=async()=>{await rpc('drop_item',{i:i.item});bag()}});
@@ -355,7 +364,7 @@ async function admin(){
   L.sort((a,b)=>a.sort-b.sort);
   card(`<h2>지급과 압수</h2><select id="who"><option value="">전원</option>${P.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><input id="item" placeholder="물품 이름"><input id="qty" type="number" value="1"><button id="give">적용하기</button><br><small>압수는 음수를 입력하세요.</small>
   <h2>이벤트</h2><input id="em" placeholder="알림 문구"><div>체력 변화 <input id="ed" type="number" value="-10"></div><div>인원(0=전원) <input id="en" type="number" value="0"></div><button id="ev">발생시키기</button>
-  <h2>칭호와 기억 조건</h2>`+M.map(m=>`<div class="row">${{gathers:'조사',crafts:'제작',researches:'연구'}[m.kind]} ${m.goal}회: ${esc(m.title)} ${esc(m.memory)}<br><button data-del="${m.id}">삭제</button></div>`).join('')+`<select id="mk"><option value="gathers">조사</option><option value="crafts">제작</option><option value="researches">연구</option></select><input id="mg" type="number" min="1" placeholder="횟수"><input id="mt" placeholder="칭호(선택)"><textarea id="mm" placeholder="기억 조각(선택)"></textarea><button id="ma">조건 추가</button><h2>크리쳐</h2><button id="sp">지금 출현시키기</button><h2>기억의 단서</h2><p><small>${W.started_at?'시작: '+new Date(W.started_at).toLocaleString('ko-KR'):'아직 시작 전 (단서가 나오지 않아요)'} · 발견 ${C.filter(c=>c.found_at).length}/24</small></p>${W.started_at?'':'<button id="gst">게임 시작</button>'}
+  <h2>칭호와 기억 조건</h2>`+M.map(m=>`<div class="row">${{gathers:'조사',crafts:'제작',researches:'연구'}[m.kind]} ${m.goal}회: ${esc(m.title)} ${esc(m.memory)}<br><button data-del="${m.id}">삭제</button></div>`).join('')+`<select id="mk"><option value="gathers">조사</option><option value="crafts">제작</option><option value="researches">연구</option></select><input id="mg" type="number" min="1" placeholder="횟수"><input id="mt" placeholder="칭호(선택)"><textarea id="mm" placeholder="기억 조각(선택)"></textarea><button id="ma">조건 추가</button><h2>크리쳐</h2><button id="sp">지금 출현시키기</button><h2>목걸이 사건</h2><button id="nf">지금 발견 가능하게 하기</button><br><small>누른 뒤 시계탑 앞에서 처음 조사한 사람이 줍게 돼요.</small><h2>기억의 단서</h2><p><small>${W.started_at?'시작: '+new Date(W.started_at).toLocaleString('ko-KR'):'아직 시작 전 (단서가 나오지 않아요)'} · 발견 ${C.filter(c=>c.found_at).length}/24</small></p>${W.started_at?'':'<button id="gst">게임 시작</button>'}
   <details class="row"><summary>단서 내용 입력 (1~12 처음부터, 13~24 2주 뒤)</summary>${C.map(c=>`<div>${c.no}번 ${c.found_at?'(발견됨)':''}<textarea data-clue="${c.no}" rows="2">${esc(c.content)}</textarea></div>`).join('')}<button id="cs">단서 저장</button></details><h2>상인 NPC</h2><small>교환 후 표시 이름 (위치는 매일 무작위)</small><input id="nn" value="${esc(N.name)}"><div>스탠딩 <input id="ni" type="file" accept="image/png,image/jpeg,image/webp"></div>`+
   [['first','첫 발견'],['talk','대화 (한 줄에 하나)'],['success','교환 성공'],['lack','자원 부족'],['leave','교환 없이 나감'],['bye','교환 후 배웅']].map(([k,t])=>`<div>${t}<textarea id="l_${k}" rows="${k==='talk'?5:2}">${esc([].concat(N.lines[k]||'').join('\n'))}</textarea></div>`).join('')+`<button id="ns">NPC 저장</button>
   ${editor(E,L)}<h2>칭호 효과</h2><input id="tn" placeholder="칭호 이름"><select id="te">${Object.entries(EFF).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><input id="tc" type="number" min="0" max="100" value="10" placeholder="확률(%)"><button id="ts">효과 저장</button><h2>지도 장소</h2>`+L.map(l=>`<div class="row" data-loc="${l.id}"><input value="${esc(l.name)}"><input type="file" accept="image/png,image/jpeg,image/webp"><button>저장하기</button></div>`).join('')+
@@ -383,6 +392,7 @@ async function admin(){
     await rpc('admin_save',{target:d.dataset.id,n:g('n').value,e:+g('e').value,d:+g('d').value,r:+g('r').value,v:+g('v').value,st:+g('st').value,reset:g('reset').checked,story_text:g('s').value});
     await rpc('set_mission',{target:d.dataset.id,m:g('m').value});alert('저장했어요')});
   if($('gst'))$('gst').onclick=async()=>{if(!confirm('지금부터 2주를 셉니다. 시작할까요?'))return;await run(db.from('game').update({started_at:new Date().toISOString()}).eq('id',1));admin()};
+  $('nf').onclick=async()=>{await rpc('force_necklace');alert('이제 발견할 수 있어요')};
   $('sp').onclick=async()=>{await rpc('spawn_boss');alert('출현 처리했어요')};
   $('cs').onclick=async()=>{await run(db.from('clues').upsert([...main.querySelectorAll('[data-clue]')].map(t=>({no:+t.dataset.clue,content:t.value.trim()}))));alert('저장했어요')};
   $('ns').onclick=async()=>{const lines=Object.fromEntries(['first','success','lack','leave','bye'].map(k=>[k,v('l_'+k)]));lines.talk=v('l_talk').split('\n').filter(x=>x.trim());
