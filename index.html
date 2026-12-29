@@ -109,6 +109,8 @@ button.slot.note{border:4px solid var(--gold);background:#fff8e6;box-shadow:0 0 
 .card img.cut{width:100%;height:auto;max-height:45dvh;object-fit:contain;border-radius:16px;margin:0}
 #stage.under{background-color:#2a3048}
 #stage.under .tower{display:none}
+#dev{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;font-size:4.5rem;border-radius:28px;background:#ffffffe6;color:var(--navy);border:3px solid var(--gold);padding:12px 24px}
+#dev small{font-size:1rem;font-weight:700}
 </style></head><body>
 <main id="main"><div class="center">불러오는 중…</div></main>
 <div id="panel" hidden><div class="card"><div id="box"></div><button id="close">닫기</button></div></div>
@@ -208,7 +210,7 @@ function riddle(){
   $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('상인의 목걸이였다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
 }
 let riddled=false;
-const VER='12-29 지하실';
+const VER='12-29 장치';
 async function notebook(){
   const n=await rpc('notebook'),M=await rpc('notes');
   const list=a=>a.map(q=>`<div class="line">${q.cur>=q.goal?'✅':'⬜'} ${esc(q.t)}${q.goal>1?` <small>(${Math.min(q.cur,q.goal)}/${q.goal})</small>${bar(q.cur,q.goal)}`:''}</div>`).join('');
@@ -224,9 +226,16 @@ async function go(id,text){
   const o=await walk(text,'👣');await home();o.remove();
 }
 function portal(){
-  card('<p>망가진 포탈이 있다. 기억에 의하면, 이 포탈은...</p><input id="pt" maxlength="3" autocomplete="off" aria-label="세 글자"><br><button id="ok">확인</button> <button id="up">지상으로 올라가기</button>');
-  $('ok').onclick=async()=>{const sc=await rpc('answer_portal',{a:v('pt')});if(sc)show(sc,home);else alert('아무것도 떠오르지 않는다.')};
-  $('up').onclick=()=>go(places[0].id,'계단을 오르는 중…');
+  open('<div class="boss" style="animation:none">🚪</div><h2>망가진 문 모양 장치</h2><p>망가진 포탈이 있다. 기억에 의하면, 이 포탈은...</p><input id="pt" maxlength="3" autocomplete="off" aria-label="세 글자"><br><button id="ok">확인</button><br>');
+  $('ok').onclick=async()=>{const sc=await rpc('answer_portal',{a:v('pt')});if(sc){panel.hidden=true;show(sc,async()=>{await rpc('saw_portal');home()})}else alert('아무것도 떠오르지 않는다.')};
+}
+async function openGate(){
+  if(me.seen_portal)return repair();
+  const sc=await rpc('portal_scene');show(sc,async()=>{await rpc('saw_portal');await home();repair()});
+}
+async function inspect(){
+  const o=await walk('바닥을 살피는 중…','🔍');
+  try{await rpc('search_basement');alert('눈에 익은 목걸이를 발견했다.')}finally{o.remove();home()}
 }
 async function repair(){
   const [Q,r]=await Promise.all([run(db.from('repair').select().order('item')),run(db.from('research_state').select().single())]),ok=r.gate_found&&r.level>=50;
@@ -309,14 +318,14 @@ async function home(){
   const sc=await rpc('next_scene');if(sc){panel.hidden=true;return show(sc,async()=>{await rpc('saw_scene',{k:sc.k});home()})}
   const N=await rpc('necklace_state');if(N.mine&&!N.solved&&!riddled){riddled=true;setTimeout(riddle,0)}
   const boss=await rpc('boss_state'),au=await run(db.from('auto').select().maybeSingle());
-  if(here()?.hidden_from_map&&!me.seen_portal)return portal();
+  const B=await rpc('basement_state');
   const l=here();
   main.innerHTML=`<div id="stage">${l?.image_url?'':'<div class="tower"></div>'}
-  <button class="hud" id="bp">${face(me)}<span>${tag(me)}${esc(me.name)}<br><small>체력 ${stamina(me)} / ${50+me.vit*10}</small>${bar(stamina(me),50+me.vit*10)}${o?'<small>🔬 연구 중 · '+left(o.ends_at)+'</small>':''}</span></button><div id="acts">${l?.hidden_from_map?'<button class="hud" id="gate">🌀 차원문 복구</button><button class="hud" id="upst">⬆️ 지상으로 올라가기</button>':l?.sort===1&&me.seen_ch>=3?'<button class="hud" id="down">🪜 지하로 내려가기</button>':''}${boss?'<button class="hud" id="bt">⚔️ 크리쳐 출현!</button>':''}${au?`<button class="hud" id="ax">⏹ 자동 조사 중지 (${au.count}회)</button>`:`<button class="hud" id="sc">🔎 조사하기</button>${me.auto_ok?'<button class="hud" id="ag">⏳ 자동 조사 시작</button>':''}`}${camp()?'<button class="hud" id="camp">⛺ 베이스캠프</button>':''}
+  <button class="hud" id="bp">${face(me)}<span>${tag(me)}${esc(me.name)}<br><small>체력 ${stamina(me)} / ${50+me.vit*10}</small>${bar(stamina(me),50+me.vit*10)}${o?'<small>🔬 연구 중 · '+left(o.ends_at)+'</small>':''}</span></button><div id="acts">${l?.hidden_from_map?`${B.open?'<button class="hud" id="gate">🌀 차원문 복구</button>':''}${B.open&&!B.found?'<button class="hud" id="bsc">🔎 조사하기</button>':''}<button class="hud" id="upst">⬆️ 지상으로 올라가기</button>`:l?.sort===1&&me.seen_ch>=3?'<button class="hud" id="down">🪜 지하로 내려가기</button>':''}${boss?'<button class="hud" id="bt">⚔️ 크리쳐 출현!</button>':''}${l?.hidden_from_map?'':au?`<button class="hud" id="ax">⏹ 자동 조사 중지 (${au.count}회)</button>`:`<button class="hud" id="sc">🔎 조사하기</button>${me.auto_ok?'<button class="hud" id="ag">⏳ 자동 조사 시작</button>':''}`}${camp()?'<button class="hud" id="camp">⛺ 베이스캠프</button>':''}
   ${spot===l?.id?`<button class="hud" id="camp2">🧳 ${esc(me.traded?npc.name:'낯선 사람')}</button>`:''}</div><button class="hud" id="bm">🗺️ 지도</button><button class="hud" id="bc">💬 대화</button><button class="hud" id="bi">🎒 소지품</button>
-  <div id="place">현 위치 : ${esc(l?.name)}</div></div>`;
+  ${l?.hidden_from_map&&!B.open?'<button id="dev">🚪<small>망가진 문 모양 장치</small></button>':''}<div id="place">현 위치 : ${esc(l?.name)}</div></div>`;
   if(l?.image_url)$('stage').style.backgroundImage=`url("${encodeURI(l.image_url)}")`;
-  if($('ax'))$('ax').onclick=async()=>{await rpc('stop_auto');home()};if($('ag'))$('ag').onclick=async()=>{await rpc('start_auto');home()};if($('sc'))$('sc').onclick=async e=>{e.target.disabled=true;try{await search()}finally{e.target.disabled=false}};if($('bt'))$('bt').onclick=battle;if($('gate'))$('gate').onclick=repair;if($('upst'))$('upst').onclick=()=>go(places[0].id,'계단을 오르는 중…');
+  if($('ax'))$('ax').onclick=async()=>{await rpc('stop_auto');home()};if($('ag'))$('ag').onclick=async()=>{await rpc('start_auto');home()};if($('sc'))$('sc').onclick=async e=>{e.target.disabled=true;try{await search()}finally{e.target.disabled=false}};if($('bt'))$('bt').onclick=battle;if($('gate'))$('gate').onclick=openGate;if($('dev'))$('dev').onclick=portal;if($('bsc'))$('bsc').onclick=inspect;if($('upst'))$('upst').onclick=()=>go(places[0].id,'계단을 오르는 중…');
   if($('down'))$('down').onclick=()=>go(places.find(p=>p.hidden_from_map).id,'계단을 내려가는 중…');
   if(l?.hidden_from_map)$('stage').classList.add('under');
   $('bp').onclick=profile;if($('camp'))$('camp').onclick=base;if($('camp2'))$('camp2').onclick=shop;$('bm').onclick=map;$('bc').onclick=chat;$('bi').onclick=bag;
