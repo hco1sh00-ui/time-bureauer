@@ -105,6 +105,7 @@ button.slot:disabled{border-color:#d5d8e0;background:#eef0f4;color:var(--dim);cu
 .leaf.out{animation:out .6s ease-in forwards}.leaf.in{animation:out .6s ease-out reverse}
 @keyframes out{to{transform:rotateY(-105deg);box-shadow:20px 10px 30px #0005}}
 @media(prefers-reduced-motion:reduce){.leaf.out,.leaf.in{animation-duration:.01s}}
+button.slot.note{border:4px solid var(--gold);background:#fff8e6;box-shadow:0 0 10px #b08d45aa}
 </style></head><body>
 <main id="main"><div class="center">불러오는 중…</div></main>
 <div id="panel" hidden><div class="card"><div id="box"></div><button id="close">닫기</button></div></div>
@@ -204,6 +205,13 @@ function riddle(){
   $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('상인의 목걸이였다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
 }
 let riddled=false;
+const VER='12-29 수첩';
+async function notebook(){
+  const n=await rpc('notebook');
+  const list=a=>a.map(q=>`<div class="line">${q.cur>=q.goal?'✅':'⬜'} ${esc(q.t)}${q.goal>1?` <small>(${Math.min(q.cur,q.goal)}/${q.goal})</small>${bar(q.cur,q.goal)}`:''}</div>`).join('');
+  open(`<h2>📓 수첩</h2><p><b>${n.chapter}장. ${esc(n.title)}</b><br><small>${esc(n.intro)}</small></p><h2>모두의 목표</h2>${list(n.server)}<h2>나의 목표</h2>${list(n.mine)}<p><small>${[1,2,3,4,5].filter(i=>i>n.chapter).map(i=>i+'장 ???').join(' · ')}</small></p><button id="bk2">소지품으로</button><br>`);
+  $('bk2').onclick=bag;
+}
 const camp=()=>here()?.sort===1;
 const stats=p=>Object.entries(STATS).map(([k,n])=>n+' '+p[k]).join(' / ');
 const stamina=p=>Math.min(50+p.vit*10,Math.max(p.stamina+Math.floor((Date.now()-new Date(p.stamina_at))/300000),p.rest_until&&new Date(p.rest_until)<=Date.now()?30:0));
@@ -311,8 +319,8 @@ function map(){
 async function bag(){
   const [inv,G,D]=await Promise.all([run(db.from('inventory').select().eq('user_id',uid).order('item')),run(db.from('item_images').select()),run(db.from('items').select())]);const info=n=>D.find(d=>d.name===n);
   const pic=n=>{const g=G.find(g=>g.name===n);return g?`<img src="${esc(g.image_url)}" alt="${esc(n)}">`:info(n)?.emoji||ICON[n]||'📦'};
-  open(`<h2>소지품</h2><button id="dx">📖 아이템 도감</button><div class="grid">${Array.from({length:Math.max(20,Math.ceil(inv.length/5)*5)},(_,k)=>{const i=inv[k];return i?`<button class="slot" data-k="${k}" title="${esc(i.item+heals(i.item))}" aria-label="${esc(i.item)} ${i.qty}개">${pic(i.item)}${info(i.item)?.heal>0?`<em>+${info(i.item).heal}</em>`:''}<small>x${i.qty}</small></button>`:'<div class="slot"></div>'}).join('')}</div><div id="info"></div>`);
-  $('dx').onclick=dex;
+  open(`<h2>소지품</h2><button id="dx">📖 아이템 도감</button><div class="grid"><button class="slot note" id="nb" title="수첩" aria-label="수첩">📓</button>${Array.from({length:Math.max(20,Math.ceil((inv.length+1)/5)*5)-1},(_,k)=>{const i=inv[k];return i?`<button class="slot" data-k="${k}" title="${esc(i.item+heals(i.item))}" aria-label="${esc(i.item)} ${i.qty}개">${pic(i.item)}${info(i.item)?.heal>0?`<em>+${info(i.item).heal}</em>`:''}<small>x${i.qty}</small></button>`:'<div class="slot"></div>'}).join('')}</div><div id="info"></div>`);
+  $('dx').onclick=dex;$('nb').onclick=notebook;
   box.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{const i=inv[el.dataset.k];
     $('info').innerHTML=`<p><b>${esc(i.item)}</b> × ${i.qty}${heals(i.item)}</p>${i.item==='알 수 없는 설계도'?'<button id="dec">해독하기</button>':''}${info(i.item)?.heal>0?'<button id="use">사용</button>':''}<button id="drop">1개 버리기</button>`;
     if(i.item.endsWith('목걸이')){$('drop').hidden=true;
@@ -327,7 +335,7 @@ async function profile(){
     open(`${face(me,'big')}<h2>${tag(me)}${esc(me.name)}</h2><p>${stats(me)}</p><h2>나의 사명</h2><p style="white-space:pre-wrap">${esc(s.mission)||'아직 떠오르지 않아요.'}</p><h2>되찾은 기억</h2><p style="white-space:pre-wrap">${esc(s.story)||'아직 아무것도 떠오르지 않아요.'}</p>
   <h2>프로필 관리</h2><label>닉네임 <input id="name" value="${esc(me.name)}" maxlength="20"></label><br><label>프로필 사진</label><input id="pic" type="file" accept="image/png,image/jpeg,image/webp"><br><small>사진은 1MB 이하</small><br>
   <label>칭호 <select id="title"><option value="">장착 안 함</option>${T.map(t=>`<option value="${esc(t.name)}" ${t.name===me.title?'selected':''}>${esc(t.name)}${t.effect?` (${t.chance}% ${EFF[t.effect]})`:''}</option>`).join('')}</select></label><br><label><input type="checkbox" id="hide" ${me.show_title?'':'checked'}> 칭호 비공개</label><br>
-  <button id="save">저장하기</button><button id="others">다른 사람들</button><button id="out">접속 종료</button><br>`);
+  <small>게임 버전 ${VER}</small><br><button id="save">저장하기</button><button id="others">다른 사람들</button><button id="out">접속 종료</button><br>`);
   $('out').onclick=logout;
   $('others').onclick=async()=>{const list=(await rpc('roster')).filter(p=>p.id!==uid);
     open('<h2>다른 사람들</h2>'+(list.map(p=>`<div class="row">${face(p)}<br>${tag(p)}${esc(p.name)}<br><small>체력 ${p.stamina} / ${p.max_stamina}</small></div>`).join('')||'<p>아직 아무도 없어요.</p>'))};
