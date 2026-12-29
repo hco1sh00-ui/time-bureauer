@@ -111,6 +111,16 @@ button.slot.note{border:4px solid var(--gold);background:#fff8e6;box-shadow:0 0 
 #stage.under .tower{display:none}
 #dev{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;font-size:4.5rem;border-radius:28px;background:#ffffffe6;color:var(--navy);border:3px solid var(--gold);padding:12px 24px}
 #dev small{font-size:1rem;font-weight:700}
+.menu{display:grid;gap:8px;margin-top:12px}
+.tile{display:flex;align-items:center;gap:14px;text-align:left;margin:0;background:#f4f5f8;color:var(--ink);border:2px solid #e3e5ea;border-radius:18px;padding:12px 16px;box-shadow:none}
+.tile>span:first-child{font-size:1.8rem}.tile b{display:block;color:var(--navy)}.tile small{color:var(--dim)}
+.sub{display:block;margin:0;padding:4px 12px;background:#fff;color:var(--navy);border:1px solid #c8ccd4;box-shadow:none}
+.detail{text-align:left;background:#f4f5f8;border-radius:18px;padding:14px;margin:10px 0}.detail small{display:block;color:var(--dim)}.detail h3{font-size:.95rem;margin:8px 0;color:var(--navy)}
+.dh{display:flex;gap:12px;align-items:center}.dh>span{font-size:2.2rem;background:#fff;border:2px solid var(--gold);border-radius:14px;padding:2px 12px}
+.need{display:flex;justify-content:space-between;background:#fff;border-radius:10px;padding:6px 12px;margin:4px 0}.need.short b,.why{color:#b03a3a}
+.wide-btn{display:block;width:100%;margin:10px 0 0}
+button:disabled{opacity:.4;cursor:default}
+.slot.sel{border:4px solid var(--navy)}.slot.dim{opacity:.55}
 </style></head><body>
 <main id="main"><div class="center">불러오는 중…</div></main>
 <div id="panel" hidden><div class="card"><div id="box"></div><button id="close">닫기</button></div></div>
@@ -210,7 +220,7 @@ function riddle(){
   $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('상인의 목걸이였다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
 }
 let riddled=false;
-const VER='12-29 장치';
+const VER='12-29 제작';
 async function notebook(){
   const n=await rpc('notebook'),M=await rpc('notes');
   const list=a=>a.map(q=>`<div class="line">${q.cur>=q.goal?'✅':'⬜'} ${esc(q.t)}${q.goal>1?` <small>(${Math.min(q.cur,q.goal)}/${q.goal})</small>${bar(q.cur,q.goal)}`:''}</div>`).join('');
@@ -330,19 +340,47 @@ async function home(){
   if(l?.hidden_from_map)$('stage').classList.add('under');
   $('bp').onclick=profile;if($('camp'))$('camp').onclick=base;if($('camp2'))$('camp2').onclick=shop;$('bm').onclick=map;$('bc').onclick=chat;$('bi').onclick=bag;
 }
+const backBtn='<button class="sub" id="back">‹ 베이스캠프</button>';
+const bindBack=()=>{$('back').onclick=base};
 async function base(){
   await rpc('settle');
-  const [o,J,r,R]=await Promise.all([ongoing(),run(db.from('projects').select().order('id')),run(db.from('research_state').select().single()),run(db.from('recipes').select())]),[K,U]=await Promise.all([run(db.from('skills').select().order('name')),run(db.from('user_skills').select())]),has=n=>U.some(u=>u.skill===n);
-  const P=await rpc('puzzle'),Q=await run(db.from('repair').select().order('item')),gate=r.gate_found&&r.level>=50;
-  open(`<h2>베이스캠프</h2><button id="tr">🌳 스킬 트리</button>${P.length?'<button id="pz">🧩 기억의 퍼즐</button>':''}<h2>공동 연구 Lv.${r.level}</h2>${bar(r.progress,100)}${o?`<p>🔬 ${esc(J.find(j=>j.id===o.project_id)?.name)} 진행 중<br>남은 시간 ${left(o.ends_at)}<br><small>연구 중에는 조사 체력이 15 들어요.</small></p>`:J.filter(j=>!j.tier).map(j=>`<div class="row"><b>${esc(j.name)}</b> (${j.hours}시간, ${j.kind==='atk'?'개인: 공격력 +5':j.tier?'개인: 조사 시간 -1초':'진행도 +'+j.reward})<br><small>연구 ${j.min_stat} 이상 · Lv.${j.min_level} 이상<br>${costs(j.cost)}</small><br><button data-p="${j.id}">시작하기</button></div>`).join('')}<h2>제작</h2>`+
-  R.map(x=>`<div class="row"><b>${esc(x.name)} ×${x.qty}</b><br><small>${heals(x.name).slice(3)} ${costs(x.cost)}${x.skill?' · 기술: '+esc(x.skill):''}${x.min_level?' · Lv.'+x.min_level:''}</small><br><button data-c="${esc(x.name)}" ${(x.skill&&!has(x.skill))||r.level<x.min_level?'disabled':''}>만들기</button></div>`).join('')+'<h2>휴식</h2><button id="rt">쉬기 (30분마다 체력 25)</button><br>');
-  $('tr').onclick=tree;
-  if($('pz'))$('pz').onclick=()=>puzzle(P);
-  const go=async(f,a)=>{await act(f,a);await home();base()};
-  box.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go('start_research',{j:+b.dataset.p}));$('rt').onclick=()=>go('take_rest');
-  box.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>go('donate',{i:b.dataset.g}));
-  box.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>go('learn_skill',{n:b.dataset.l}));
-  box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>go('craft',{i:b.dataset.c}));
+  const [r,P,d]=await Promise.all([run(db.from('research_state').select().single()),rpc('puzzle'),rpc('decode_state')]);
+  const tile=(id,ic,t,sub)=>`<button class="tile" id="${id}"><span>${ic}</span><span><b>${t}</b><small>${sub}</small></span></button>`;
+  open(`<h2>⛺ 베이스캠프</h2><p>공동 연구 <b>Lv.${r.level}</b></p>${bar(r.progress,100)}<div class="menu">${tile('mc','🛠️','제작','재료로 물품 만들기')}${tile('mr','🔬','공동 연구','시간을 들여 연구 레벨 올리기')}${tile('tr','🌳','스킬 트리','개인 능력 강화')}${d?tile('md','📜','설계도 해독',d.done?'해독 완료':d.ends?'해독 중 · '+left(d.ends):'모두 함께 해독'):''}${tile('rt','🛏️','휴식','30분마다 체력 25')}${P.length?tile('pz','🧩','기억의 퍼즐',P.length+' / 24'):''}</div>`);
+  $('mc').onclick=()=>craftView();$('mr').onclick=research;$('tr').onclick=tree;if(d)$('md').onclick=decodeView;if(P.length)$('pz').onclick=()=>puzzle(P);
+  $('rt').onclick=async()=>{await act('take_rest');await home();base()};
+}
+const need=(n,have,cnt)=>`<div class="need ${have>=cnt?'':'short'}"><span>${ITEMS.find(i=>i.name===n)?.emoji||ICON[n]||'📦'} ${esc(n)}</span><b>${have} / ${cnt}</b></div>`;
+async function craftView(sel){
+  const [R,U,inv,r]=await Promise.all([run(db.from('recipes').select().order('name')),run(db.from('user_skills').select()),run(db.from('inventory').select().eq('user_id',uid)),run(db.from('research_state').select().single())]);
+  const qty=n=>inv.find(i=>i.item===n)?.qty||0;
+  const lock=x=>x.skill&&!U.some(u=>u.skill===x.skill)?`스킬 트리에서 「${x.skill}」을 배워야 해요`:r.level<x.min_level?`연구 Lv.${x.min_level}이 필요해요`:'';
+  const ok=x=>!lock(x)&&Object.entries(x.cost).every(([k,n])=>qty(k)>=n);
+  const x=R.find(x=>x.name===sel)||R[0];if(!x)return;
+  const info=ITEMS.find(i=>i.name===x.name),why=lock(x)||(ok(x)?'':'재료가 부족해요');
+  open(`${backBtn}<h2>🛠️ 제작</h2><div class="grid">${R.map(y=>`<button class="slot ${y.name===x.name?'sel':''} ${ok(y)?'':'dim'}" data-r="${esc(y.name)}" title="${esc(y.name)}" aria-label="${esc(y.name)}">${info2(y.name)}${lock(y)?'<em>🔒</em>':''}</button>`).join('')}</div>
+  <div class="detail"><div class="dh"><span>${info2(x.name)}</span><div><b>${esc(x.name)} ×${x.qty}</b><small>보유 ${qty(x.name)}개${heals(x.name)}</small></div></div><p>${esc(info?.descr)}</p><h3>필요한 재료</h3>${Object.entries(x.cost).map(([k,n])=>need(k,qty(k),n)).join('')}<p class="why">${esc(why)}</p><button id="mk1" class="wide-btn" ${why?'disabled':''}>만들기</button></div>`);
+  bindBack();
+  box.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>craftView(b.dataset.r));
+  $('mk1').onclick=async()=>{await act('craft',{i:x.name});await home();craftView(x.name)};
+}
+const info2=n=>ITEMS.find(i=>i.name===n)?.emoji||ICON[n]||'📦';
+async function research(){
+  await rpc('settle');
+  const [o,J,r,inv]=await Promise.all([ongoing(),run(db.from('projects').select().order('id')),run(db.from('research_state').select().single()),run(db.from('inventory').select().eq('user_id',uid))]);
+  const qty=n=>inv.find(i=>i.item===n)?.qty||0;
+  open(`${backBtn}<h2>🔬 공동 연구 Lv.${r.level}</h2>${bar(r.progress,100)}${o?`<div class="detail"><b>${esc(J.find(j=>j.id===o.project_id)?.name)}</b> 진행 중<br>남은 시간 ${left(o.ends_at)}<br><small>연구 중에는 조사 체력이 15 들어요.</small></div>`:J.filter(j=>!j.tier).map(j=>`<div class="detail"><b>${esc(j.name)}</b><small>${j.hours}시간 · 진행도 +${j.reward} · 연구 스탯 ${j.min_stat} · Lv.${j.min_level}</small>${Object.entries(j.cost).map(([k,n])=>need(k,qty(k),n)).join('')}<button class="wide-btn" data-p="${j.id}">시작하기</button></div>`).join('')}`);
+  bindBack();
+  box.querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{await act('start_research',{j:+b.dataset.p});await home();research()});
+}
+async function decodeView(){
+  await rpc('settle');
+  const d=await rpc('decode_state'),inv=await run(db.from('inventory').select().eq('user_id',uid));
+  open(`${backBtn}<h2>📜 설계도 해독</h2>${d.done?'<p>해독을 마쳤어요.</p>':d.ends?`<p>해독 중이에요.<br><b>${left(d.ends)}</b> 남았어요.</p>`:`<div class="detail"><h3>모은 재료</h3>${d.need.map(q=>need(q.item,q.have,q.need)).join('')}<button class="wide-btn" id="dd">가진 재료 납품</button></div>
+  <div class="detail"><h3>참여자 해독 합계</h3>${need('해독',d.sum,20)}<small>${esc(d.names)||'아직 없음'}</small>${d.joined?'':'<button class="wide-btn" id="dj">해독에 참여하기</button>'}</div>
+  <div class="detail"><p>연구 Lv.${d.level} / 52<br><small>설계도를 가진 사람이 있어야 시작할 수 있어요. 24시간 걸려요.</small></p><button class="wide-btn" id="ds">해독 시작</button></div>`}`);
+  bindBack();
+  for(const [id,f] of [['dd','decode_donate'],['dj','decode_join'],['ds','decode_start']])if($(id))$(id).onclick=async()=>{await act(f);await home();decodeView()};
 }
 function map(){
   open('<h2>지도</h2>'+places.filter(p=>!p.hidden_from_map).map(p=>`<div class="row">${esc(p.name)} ${p.id===here().id?'(현 위치)':`<button data-go="${p.id}">이동</button>`}</div>`).join(''));
@@ -356,7 +394,7 @@ async function bag(){
   open(`<h2>소지품</h2><button id="dx">📖 아이템 도감</button><div class="grid"><button class="slot note" id="nb" title="수첩" aria-label="수첩">📓</button>${Array.from({length:Math.max(20,Math.ceil((inv.length+1)/5)*5)-1},(_,k)=>{const i=inv[k];return i?`<button class="slot" data-k="${k}" title="${esc(i.item+heals(i.item))}" aria-label="${esc(i.item)} ${i.qty}개">${pic(i.item)}${info(i.item)?.heal>0?`<em>+${info(i.item).heal}</em>`:''}<small>x${i.qty}</small></button>`:'<div class="slot"></div>'}).join('')}</div><div id="info"></div>`);
   $('dx').onclick=dex;$('nb').onclick=notebook;
   box.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{const i=inv[el.dataset.k];
-    $('info').innerHTML=`<p><b>${esc(i.item)}</b> × ${i.qty}${heals(i.item)}</p>${i.item==='알 수 없는 설계도'?'<button id="dec">해독하기</button>':''}${info(i.item)?.heal>0?'<button id="use">사용</button>':''}<button id="drop">1개 버리기</button>`;
+    $('info').innerHTML=`<p><b>${esc(i.item)}</b> × ${i.qty}${heals(i.item)}</p>${info(i.item)?.heal>0?'<button id="use">사용</button>':''}<button id="drop">1개 버리기</button>`;
     if(i.item.endsWith('목걸이')){$('drop').hidden=true;
       if(i.item==='눈에 익은 목걸이'){$('info').insertAdjacentHTML('beforeend','<p>이 목걸이의 주인은...</p><input id="ans" maxlength="20" autocomplete="off"><button id="ok">확인</button>');
         $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){alert('상인의 목걸이였다. 당사자에게 물어보자.');await home();bag()}else alert('아무 일도 일어나지 않았다.')}}}
