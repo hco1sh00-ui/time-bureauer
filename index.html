@@ -220,7 +220,7 @@ function riddle(){
   $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('상인의 목걸이였다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
 }
 let riddled=false;
-const VER='12-29 제작';
+const VER='12-29 수정';
 async function notebook(){
   const n=await rpc('notebook'),M=await rpc('notes');
   const list=a=>a.map(q=>`<div class="line">${q.cur>=q.goal?'✅':'⬜'} ${esc(q.t)}${q.goal>1?` <small>(${Math.min(q.cur,q.goal)}/${q.goal})</small>${bar(q.cur,q.goal)}`:''}</div>`).join('');
@@ -340,6 +340,21 @@ async function home(){
   if(l?.hidden_from_map)$('stage').classList.add('under');
   $('bp').onclick=profile;if($('camp'))$('camp').onclick=base;if($('camp2'))$('camp2').onclick=shop;$('bm').onclick=map;$('bc').onclick=chat;$('bi').onclick=bag;
 }
+async function tree(){
+  await rpc('settle');me=await myRow();
+  const [J,K,U,o,r]=await Promise.all([run(db.from('projects').select().order('tier')),run(db.from('skills').select().order('name')),run(db.from('user_skills').select()),ongoing(),run(db.from('research_state').select().single())]);
+  const has=n=>U.some(u=>u.skill===n);
+  const node=(name,info,done,ready,act,kids,state)=>`<div class="tn"><div class="node ${done?'done':ready?'ready':'lock'}"><b>${esc(name)}</b><small>${info}</small>${done?'<em>완료</em>':state?`<em>${state}</em>`:ready?`<button ${act}>시작</button>`:'<em>🔒 잠김</em>'}</div>${kids?`<div class="kids">${kids}</div>`:''}</div>`;
+  const chain=(kind,lv,effect,i=0,L=J.filter(j=>j.tier&&j.kind===kind))=>{const j=L[i];if(!j)return'';
+    return node(j.name,`${effect}<br>${j.hours}시간 · ${costs(j.cost)}<br>연구 Lv.${j.min_level} · 연구 스탯 ${j.min_stat}`,lv>=j.tier,!o&&j.tier===lv+1&&me.research>=j.min_stat&&r.level>=j.min_level,`data-p="${j.id}"`,chain(kind,lv,effect,i+1,L),o?.project_id===j.id?'진행 중 · '+left(o.ends_at):'')};
+  const craftNode=(k,seen=[])=>node(k.name,costs(k.cost)+(k.requires?'<br>선행: '+esc(k.requires):''),has(k.name),!k.requires||has(k.requires),`data-l="${esc(k.name)}"`,K.filter(x=>x.requires===k.name&&!seen.includes(x.name)).map(x=>craftNode(x,[...seen,k.name])).join(''));
+  const col=(t,h)=>`<div class="branch"><h2>${t}</h2>${h}</div>`;
+  open(`${backBtn}<h2>🌳 스킬 트리</h2><div class="tree">${col('🔍 관찰',chain(null,me.search_lv,'조사 시간 -1초'))}${col('⚔️ 전투',chain('atk',me.atk_lv,'공격력 +5'))}${col('🛠️ 세공',K.filter(k=>!k.requires).map(k=>craftNode(k)).join(''))}${col('⏳ 시간',chain('auto',me.auto_ok?1:0,'자동 조사 해금'))}</div>`);
+  box.parentNode.classList.add('wide');bindBack();
+  const act2=async(f,a)=>{await act(f,a);tree()};
+  box.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>act2('start_research',{j:+b.dataset.p}));
+  box.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>act2('learn_skill',{n:b.dataset.l}));
+}
 const backBtn='<button class="sub" id="back">‹ 베이스캠프</button>';
 const bindBack=()=>{$('back').onclick=base};
 async function base(){
@@ -424,16 +439,17 @@ function chat(){
   $('send').onclick=async()=>{if(!v('msg').trim())return;await run(db.from('messages').insert({user_id:uid,body:v('msg')}));$('msg').value='';load()};
   chatCh=db.channel('chat').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},load).subscribe();load();
 }
-const ED={items:['물품','name',['name','이름'],['emoji','이모지'],['heal','체력 회복량','n'],['descr','도감 설명'],['note','손글씨 메모 (~취소선~)'],['sort','도감 순서','n'],['secret','얻기 전 숨김 (1=숨김)','n']],
+const ED={titles:['칭호 효과','name',['name','칭호 이름'],['effect','효과','e'],['chance','발동 확률(%)','n']],
+  items:['물품','name',['name','이름'],['emoji','이모지'],['heal','체력 회복량','n'],['descr','도감 설명'],['note','손글씨 메모 (~취소선~)'],['sort','도감 순서','n'],['secret','얻기 전 숨김 (1=숨김)','n']],
   drops:['장소별 획득물','id',['location_id','장소','l'],['item','물품'],['weight','나올 비중','n'],['min_qty','최소 개수','n'],['max_qty','최대 개수','n']],
   recipes:['제작법','name',['name','결과물'],['qty','개수','n'],['cost','재료 (예: 고철:3, 종이:1)','c'],['skill','필요 개인 기술'],['min_level','필요 연구 Lv','n']],
   skills:['개인 기술','name',['name','이름'],['requires','선행 기술'],['cost','재료','c']],
   trades:['상인 교환','id',['item','물품'],['cost','재료','c'],['min_level','필요 연구 Lv','n']],
   locations:['장소별 단서 배율','id',['name','장소'],['clue_mult','배율','n']]};
 function editor(E,L){
-  const input=([c,label,type],v)=>`<div>${label} `+(type==='l'?`<select data-c="${c}"><option value="">모든 장소</option>${L.map(l=>`<option value="${l.id}" ${l.id===v?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`
+  const input=([c,label,type],v)=>`<div>${label} `+(type==='e'?`<select data-c="${c}">${Object.entries(EFF).map(([k,n])=>`<option value="${k}" ${k===v?'selected':''}>${n}</option>`).join('')}</select>`:type==='l'?`<select data-c="${c}"><option value="">모든 장소</option>${L.map(l=>`<option value="${l.id}" ${l.id===v?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`
     :`<input data-c="${c}" value="${esc(type==='c'&&v?Object.entries(v).map(x=>x.join(':')).join(', '):v)}">`)+'</div>';
-  return Object.entries(ED).map(([t,[title,key,...F]])=>`<h2>${title}</h2>`+[...E[t],...(t==='locations'?[]:[null])].map(r=>`<details class="row" data-t="${t}" data-key="${esc(r?.[key])}"><summary>${r?esc(r.name||r.item)+(t==='drops'?' · '+esc(L.find(l=>l.id===r.location_id)?.name||'모든 장소'):''):'+ 새로 추가'}</summary>${F.map(f=>input(f,r?.[f[0]])).join('')}<button data-s>저장</button>${r&&t!=='locations'?'<button data-x>삭제</button>':''}</details>`).join('')).join('');
+  return Object.entries(ED).map(([t,[title,key,...F]])=>`<h2>${title}</h2>`+[...E[t],...(t==='locations'?[]:[null])].map(r=>`<details class="row" data-t="${t}" data-key="${esc(r?.[key])}"><summary>${r?esc(r.name||r.item)+(t==='titles'?` · ${EFF[r.effect]||'효과 없음'} ${r.chance}%`:'')+(t==='drops'?' · '+esc(L.find(l=>l.id===r.location_id)?.name||'모든 장소'):''):'+ 새로 추가'}</summary>${F.map(f=>input(f,r?.[f[0]])).join('')}<button data-s>저장</button>${r&&t!=='locations'?'<button data-x>삭제</button>':''}</details>`).join('')).join('');
 }
 function bindEditor(){
   main.querySelectorAll('details[data-t]').forEach(d=>{const {t,key}=d.dataset,[,k,...F]=ED[t];
@@ -451,7 +467,7 @@ async function admin(){
   <h2>진행도 조정 (시험용)</h2><small>모든 유저에게 적용돼요. 연구 레벨, 목걸이, 차원문 납품이 바뀌어요.</small><br>${['1장 처음','2장 시작','3장 시작','4장 시작','5장 시작','엔딩'].map((t,i)=>`<button data-pg="${i+1}">${t}</button>`).join('')}<h2>크리쳐</h2><button id="sp">지금 출현시키기</button><h2>기억의 단서</h2><p><small>${W.started_at?'시작: '+new Date(W.started_at).toLocaleString('ko-KR'):'아직 시작 전 (단서가 나오지 않아요)'} · 발견 ${C.filter(c=>c.found_at).length}/24</small></p>${W.started_at?'':'<button id="gst">게임 시작</button>'}
   <details class="row"><summary>단서 내용 입력 (1~12 처음부터, 13~24 2주 뒤)</summary>${C.map(c=>`<div>${c.no}번 ${c.found_at?'(발견됨)':''}<textarea data-clue="${c.no}" rows="2">${esc(c.content)}</textarea></div>`).join('')}<button id="cs">단서 저장</button></details><h2>상인 NPC</h2><small>교환 후 표시 이름 (위치는 매일 무작위)</small><input id="nn" value="${esc(N.name)}"><div>스탠딩 <input id="ni" type="file" accept="image/png,image/jpeg,image/webp"></div>`+
   [['first','첫 발견'],['talk','대화 (한 줄에 하나)'],['success','교환 성공'],['lack','자원 부족'],['leave','교환 없이 나감'],['bye','교환 후 배웅']].map(([k,t])=>`<div>${t}<textarea id="l_${k}" rows="${k==='talk'?5:2}">${esc([].concat(N.lines[k]||'').join('\n'))}</textarea></div>`).join('')+`<button id="ns">NPC 저장</button>
-  ${editor(E,L)}<h2>칭호 효과</h2><input id="tn" placeholder="칭호 이름"><select id="te">${Object.entries(EFF).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><input id="tc" type="number" min="0" max="100" value="10" placeholder="확률(%)"><button id="ts">효과 저장</button><h2>지도 장소</h2>`+L.map(l=>`<div class="row" data-loc="${l.id}"><input value="${esc(l.name)}"><input type="file" accept="image/png,image/jpeg,image/webp"><button>저장하기</button></div>`).join('')+
+  <h2>물품 이미지</h2><p><small>등록됨: ${G.map(g=>esc(g.name)).join(', ')||'없음'}</small></p><input id="gn" placeholder="물품 이름"><input id="gf" type="file" accept="image/png,image/jpeg,image/webp"><button id="gs">이미지 저장</button>${editor(E,L)}<h2>지도 장소</h2>`+L.map(l=>`<div class="row" data-loc="${l.id}"><input value="${esc(l.name)}"><input type="file" accept="image/png,image/jpeg,image/webp"><button>저장하기</button></div>`).join('')+
   `<input id="newloc" placeholder="새 장소 이름"><button id="add">장소 추가</button><h2>캐릭터</h2>`+P.map(p=>`<details class="row" data-id="${p.id}"><summary>${face(p)}${esc(p.name)}</summary>
   <div>이름 <input data-f="n" value="${esc(p.name)}"></div>${Object.entries(STATS).map(([k,n])=>`<div>${n} <input type="number" data-f="${k[0]}" value="${p[k]}"></div>`).join('')}
   <div>체력 <input type="number" data-f="st" value="${stamina(p)}"></div><label><input type="checkbox" data-f="reset" ${p.can_reset?'checked':''}> 능력치 재분배 1회 허용</label>
@@ -464,7 +480,7 @@ async function admin(){
   $('ev').onclick=async()=>{await rpc('admin_event',{msg:v('em'),delta:+v('ed'),how_many:+v('en')});alert('발생시켰어요');admin()};
   $('ma').onclick=async()=>{await run(db.from('milestones').insert({kind:v('mk'),goal:+v('mg'),title:v('mt')||null,memory:v('mm')||null}));admin()};
   main.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await run(db.from('milestones').delete().eq('id',b.dataset.del));admin()});
-  $('ts').onclick=async()=>{await run(db.from('titles').upsert({name:v('tn').trim(),effect:v('te'),chance:+v('tc')}));alert('저장했어요')};
+  
   $('add').onclick=async()=>{await run(db.from('locations').insert({name:v('newloc'),sort:L.length+1}));admin()};
   main.querySelectorAll('[data-loc]').forEach(d=>d.querySelector('button').onclick=async()=>{
     const [n,file]=d.querySelectorAll('input'),f=file.files[0],up={name:n.value};
