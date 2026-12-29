@@ -171,7 +171,7 @@ async function search(){
   o.querySelector('button').onclick=()=>{o.remove();home()};
 }
 let chatCh,news;
-function watch(){news??=db.channel('news').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},({new:m})=>{if(m.user_id)return;if(m.body.includes('크리쳐가 출현')){rpc('boss_state').then(b=>{if(b)banner(b.ends)});if(panel.hidden&&$('stage')&&!$('search')&&!$('vn'))home();return}if(m.body.includes('크리쳐')&&panel.hidden&&$('stage')&&!$('search')&&!$('vn'))home();
+function watch(){news??=db.channel('news').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},({new:m})=>{if(m.user_id)return;if(m.body.includes('단서')&&panel.hidden&&$('stage')&&!$('search')&&!$('vn'))setTimeout(home,300);if(m.body.includes('크리쳐가 출현')){rpc('boss_state').then(b=>{if(b)banner(b.ends)});if(panel.hidden&&$('stage')&&!$('search')&&!$('vn'))home();return}if(m.body.includes('크리쳐')&&panel.hidden&&$('stage')&&!$('search')&&!$('vn'))home();
   const t=document.createElement('div');t.className='toast';t.textContent=m.body;document.body.append(t);setTimeout(()=>t.remove(),7000)}).subscribe()}
 const ICON={'고철':'🔩','유리 조각':'🔷','톱니':'⚙️','회복약':'🧪','무지갯빛 파편':'🌈','빛바랜 일기 조각':'📜','태엽 장치':'🕰️','시간 렌즈':'🔮','알 수 없는 설계도':'🗞️','차원문 설계도':'🌀'};
 function puzzle(P){
@@ -187,7 +187,7 @@ async function battle(){
   let phase=0,prev,hold=0;
   const move=t=>{if(!$('mk')||panel.hidden){auto=false;return}if(prev&&performance.now()>=hold)phase+=t-prev;prev=t;const x=(phase/900)%2;pos=(x>1?2-x:x)*100;$('mk').style.left=pos+'%';requestAnimationFrame(move)};requestAnimationFrame(move);
   const draw=async()=>{const b=await rpc('boss_state');if(!$('bs'))return;
-    if(!b){ended=true;$('bs').innerHTML='<p>크리쳐가 사라졌어요.</p>';$('hit').hidden=$('join').hidden=true;return}
+    if(!b){ended=true;$('bs').innerHTML='<p>크리쳐가 사라졌어요.</p>';$('hit').hidden=$('join').hidden=true;if((await rpc('new_clues'))?.length)home();return}
     const p=await myRow();if(!$('bs'))return;
     $('bs').innerHTML=`${bar(b.hp,b.max)}<p>체력 ${b.hp} / ${b.max} · ${left(b.ends)} 뒤 도주</p><p>아군 공격력 <b>${b.atk}</b> · 내 공격력 <b>${10+p.atk_lv*5}</b><br><small>치명타 시 내 공격력의 2배 대미지가 들어가요.</small><br><small>참여: ${esc(b.names)||'없음'}</small></p><p>내 체력 ${stamina(p)}</p>${b.out?'<p>쓰러졌어요. 이번 전투에는 다시 참여할 수 없어요.</p>':''}`;
     $('join').hidden=b.joined;$('hit').hidden=$('auto').hidden=$('gg').hidden=!b.joined||b.out;
@@ -234,7 +234,7 @@ function riddle(){
   $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('상인의 목걸이였다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
 }
 let riddled=false;
-const VER='12-29 전투';
+const VER='12-29 단서';
 async function notebook(){
   const n=await rpc('notebook'),M=await rpc('notes');
   const list=a=>a.map(q=>`<div class="line">${q.cur>=q.goal?'✅':'⬜'} ${esc(q.t)}${q.goal>1?` <small>(${Math.min(q.cur,q.goal)}/${q.goal})</small>${bar(q.cur,q.goal)}`:''}</div>`).join('');
@@ -273,6 +273,10 @@ function banner(key){
   const d=document.createElement('div');d.id='bn';d.setAttribute('role','alert');d.innerHTML='<span>⚔️ 시계탑 앞에 크리쳐가 출현했습니다!</span><button aria-label="공지 닫기">✕</button>';
   d.querySelector('button').onclick=()=>{try{localStorage.setItem('bossSeen',bossKey)}catch{}d.remove()};
   document.body.append(d);
+}
+function clueScene(list,done){
+  const c=list[0];if(!c)return done();imgs={};
+  play([`단서 조각 ${c.no}번\n\n${c.content}`,'획득한 기억은 베이스캠프의 「기억의 퍼즐」에서 확인할 수 있어요.'],async()=>{await rpc('saw_clue',{n:c.no});clueScene(list.slice(1),done)});
 }
 const camp=()=>here()?.sort===1;
 const stats=p=>Object.entries(STATS).map(([k,n])=>n+' '+p[k]).join(' / ');
@@ -335,7 +339,7 @@ async function shop(){
     q('#vb').onclick=()=>{q('#vc').innerHTML='';q('#vx').hidden=true;list()}};
   const list=()=>{const t=q('#vt');t.hidden=false;
     t.innerHTML=T.map(x=>`<div class="row"><b>${esc(x.item)}</b><br><small>${x.min_level>1?'연구 Lv.'+x.min_level+' · ':''}${costs(x.cost)}</small><br><button data-t="${x.id}">교환</button></div>`).join('')+'<button id="ve">교환 마치고 나가기</button>';
-    t.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{b.disabled=true;const ok=await rpc('do_trade',{t:+b.dataset.t}).finally(()=>b.disabled=false);if(ok){traded=true;me.traded=true}say(ok?(T.find(x=>x.id===+b.dataset.t)?.item==='기억의 단서'?L.memory||'… 눈을 감고 집중해 봐.':L.success):L.lack)});
+    t.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{b.disabled=true;const ok=await rpc('do_trade',{t:+b.dataset.t}).finally(()=>b.disabled=false);if(ok){traded=true;me.traded=true}const mem=ok&&T.find(x=>x.id===+b.dataset.t)?.item==='기억의 단서';say(ok?(mem?L.memory||'… 눈을 감고 집중해 봐.':L.success):L.lack,mem?async()=>{const list=await rpc('new_clues');if(!list?.length)return;await new Promise(r=>setTimeout(r,900));o.style.display='none';clueScene(list,async()=>{await home();o.style.display=''})}:null)});
     q('#ve').onclick=leave};
   const leave=()=>{q('#vt').hidden=true;q('#vc').innerHTML='';q('#vx').hidden=true;
     say(traded?L.bye:L.leave,()=>{q('#vc').innerHTML='<button id="vz">&gt; 돌아가기</button>';q('#vz').onclick=()=>{o.remove();home()}})};
@@ -356,6 +360,7 @@ async function home(){
   if(o&&new Date(o.ends_at)<=Date.now()){await rpc('settle');[row,o]=await Promise.all([myRow(),ongoing()])};
   me=row;
   const sc=await rpc('next_scene');if(sc){panel.hidden=true;return show(sc,async()=>{await rpc('saw_scene',{k:sc.k});home()})}
+  const fresh=await rpc('new_clues');if(fresh?.length){panel.hidden=true;return clueScene(fresh,home)}
   const N=await rpc('necklace_state');if(N.mine&&!N.solved&&!riddled){riddled=true;setTimeout(riddle,0)}
   const boss=await rpc('boss_state'),au=await run(db.from('auto').select().maybeSingle());
   const B=await rpc('basement_state');
