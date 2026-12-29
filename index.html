@@ -161,7 +161,7 @@ async function search(){
 let chatCh,news;
 function watch(){news??=db.channel('news').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},({new:m})=>{if(m.user_id)return;if(m.body.includes('크리쳐')&&panel.hidden&&$('stage')&&!$('search')&&!$('vn'))home();
   const t=document.createElement('div');t.className='toast';t.textContent=m.body;document.body.append(t);setTimeout(()=>t.remove(),7000)}).subscribe()}
-const ICON={'고철':'🔩','유리 조각':'🔷','톱니':'⚙️','회복약':'🧪','돋보기':'🔍','빛바랜 일기 조각':'📜','태엽 장치':'🕰️','시간 렌즈':'🔮','알 수 없는 설계도':'🗞️','차원문 설계도':'🌀'};
+const ICON={'고철':'🔩','유리 조각':'🔷','톱니':'⚙️','회복약':'🧪','무지갯빛 파편':'🌈','빛바랜 일기 조각':'📜','태엽 장치':'🕰️','시간 렌즈':'🔮','알 수 없는 설계도':'🗞️','차원문 설계도':'🌀'};
 function puzzle(P){
   open(`<h2>기억의 퍼즐 ${P.length} / 24</h2><div class="grid four">${Array.from({length:24},(_,i)=>`<button class="slot" data-n="${i+1}" ${P.some(c=>c.no===i+1)?'':'disabled'}>${P.some(c=>c.no===i+1)?'🧩':'?'}<small>${i+1}</small></button>`).join('')}</div><div id="memo"></div>`);
   box.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const c=P.find(c=>c.no===+b.dataset.n);$('memo').innerHTML=`<div class="row"><b>단서 조각 ${c.no}</b><p style="white-space:pre-wrap">${esc(c.content)}</p><small>발견: ${esc(c.finder)}</small></div>`;$('memo').scrollIntoView({behavior:'smooth'})});
@@ -220,7 +220,7 @@ function riddle(){
   $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('상인의 목걸이였다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
 }
 let riddled=false;
-const VER='12-29 수정';
+const VER='12-29 파편';
 async function notebook(){
   const n=await rpc('notebook'),M=await rpc('notes');
   const list=a=>a.map(q=>`<div class="line">${q.cur>=q.goal?'✅':'⬜'} ${esc(q.t)}${q.goal>1?` <small>(${Math.min(q.cur,q.goal)}/${q.goal})</small>${bar(q.cur,q.goal)}`:''}</div>`).join('');
@@ -305,7 +305,7 @@ async function shop(){
     q('#vb').onclick=()=>{q('#vc').innerHTML='';q('#vx').hidden=true;list()}};
   const list=()=>{const t=q('#vt');t.hidden=false;
     t.innerHTML=T.map(x=>`<div class="row"><b>${esc(x.item)}</b><br><small>${x.min_level>1?'연구 Lv.'+x.min_level+' · ':''}${costs(x.cost)}</small><br><button data-t="${x.id}">교환</button></div>`).join('')+'<button id="ve">교환 마치고 나가기</button>';
-    t.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{b.disabled=true;const ok=await rpc('do_trade',{t:+b.dataset.t}).finally(()=>b.disabled=false);if(ok){traded=true;me.traded=true}say(ok?L.success:L.lack)});
+    t.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{b.disabled=true;const ok=await rpc('do_trade',{t:+b.dataset.t}).finally(()=>b.disabled=false);if(ok){traded=true;me.traded=true}say(ok?(T.find(x=>x.id===+b.dataset.t)?.item==='기억의 단서'?L.memory||'… 눈을 감고 집중해 봐.':L.success):L.lack)});
     q('#ve').onclick=leave};
   const leave=()=>{q('#vt').hidden=true;q('#vc').innerHTML='';q('#vx').hidden=true;
     say(traded?L.bye:L.leave,()=>{q('#vc').innerHTML='<button id="vz">&gt; 돌아가기</button>';q('#vz').onclick=()=>{o.remove();home()}})};
@@ -466,7 +466,7 @@ async function admin(){
   <h2>칭호와 기억 조건</h2>`+M.map(m=>`<div class="row">${{gathers:'조사',crafts:'제작',researches:'연구',talks:'상인과 대화'}[m.kind]} ${m.goal}회: ${esc(m.title)} ${esc(m.memory)}<br><button data-del="${m.id}">삭제</button></div>`).join('')+`<select id="mk"><option value="gathers">조사</option><option value="crafts">제작</option><option value="researches">연구</option><option value="talks">상인과 대화</option></select><input id="mg" type="number" min="1" placeholder="횟수"><input id="mt" placeholder="칭호(선택)"><textarea id="mm" placeholder="기억 조각(선택)"></textarea><button id="ma">조건 추가</button><h2>컷씬과 수첩</h2><small>장면은 빈 줄로 나눠요. 그림은 3MB 이하.</small>${CH.map(c=>`<details class="row" data-ch="${c.no}"><summary>${c.no<6?c.no+'장':{6:'해독',7:'엔딩',8:'지하실 포탈'}[c.no]} · ${esc(c.title)} ${c.image_url?'🖼️':''}</summary><div>제목 <input data-f="title" value="${esc(c.title)}"></div>컷씬<textarea data-f="scene" rows="7">${esc(c.scene)}</textarea>${c.no<6?`수첩 메모<textarea data-f="memo" rows="3">${esc(c.memo)}</textarea>`:''}<input type="file" accept="image/png,image/jpeg,image/webp"><br><button>저장</button></details>`).join('')}<h2>장면 미리보기</h2><small>진행도는 바뀌지 않아요.</small><br>${CH.map(c=>`<button data-pv="${c.no}">${c.no<6?c.no+'장':{6:'해독',7:'엔딩',8:'지하실 포탈'}[c.no]}</button>`).join('')}
   <h2>진행도 조정 (시험용)</h2><small>모든 유저에게 적용돼요. 연구 레벨, 목걸이, 차원문 납품이 바뀌어요.</small><br>${['1장 처음','2장 시작','3장 시작','4장 시작','5장 시작','엔딩'].map((t,i)=>`<button data-pg="${i+1}">${t}</button>`).join('')}<h2>크리쳐</h2><button id="sp">지금 출현시키기</button><h2>기억의 단서</h2><p><small>${W.started_at?'시작: '+new Date(W.started_at).toLocaleString('ko-KR'):'아직 시작 전 (단서가 나오지 않아요)'} · 발견 ${C.filter(c=>c.found_at).length}/24</small></p>${W.started_at?'':'<button id="gst">게임 시작</button>'}
   <details class="row"><summary>단서 내용 입력 (1~12 처음부터, 13~24 2주 뒤)</summary>${C.map(c=>`<div>${c.no}번 ${c.found_at?'(발견됨)':''}<textarea data-clue="${c.no}" rows="2">${esc(c.content)}</textarea></div>`).join('')}<button id="cs">단서 저장</button></details><h2>상인 NPC</h2><small>교환 후 표시 이름 (위치는 매일 무작위)</small><input id="nn" value="${esc(N.name)}"><div>스탠딩 <input id="ni" type="file" accept="image/png,image/jpeg,image/webp"></div>`+
-  [['first','첫 발견'],['talk','대화 (한 줄에 하나)'],['success','교환 성공'],['lack','자원 부족'],['leave','교환 없이 나감'],['bye','교환 후 배웅']].map(([k,t])=>`<div>${t}<textarea id="l_${k}" rows="${k==='talk'?5:2}">${esc([].concat(N.lines[k]||'').join('\n'))}</textarea></div>`).join('')+`<button id="ns">NPC 저장</button>
+  [['first','첫 발견'],['talk','대화 (한 줄에 하나)'],['success','교환 성공'],['lack','자원 부족'],['leave','교환 없이 나감'],['bye','교환 후 배웅'],['memory','기억의 단서 교환']].map(([k,t])=>`<div>${t}<textarea id="l_${k}" rows="${k==='talk'?5:2}">${esc([].concat(N.lines[k]||'').join('\n'))}</textarea></div>`).join('')+`<button id="ns">NPC 저장</button>
   <h2>물품 이미지</h2><p><small>등록됨: ${G.map(g=>esc(g.name)).join(', ')||'없음'}</small></p><input id="gn" placeholder="물품 이름"><input id="gf" type="file" accept="image/png,image/jpeg,image/webp"><button id="gs">이미지 저장</button>${editor(E,L)}<h2>지도 장소</h2>`+L.map(l=>`<div class="row" data-loc="${l.id}"><input value="${esc(l.name)}"><input type="file" accept="image/png,image/jpeg,image/webp"><button>저장하기</button></div>`).join('')+
   `<input id="newloc" placeholder="새 장소 이름"><button id="add">장소 추가</button><h2>캐릭터</h2>`+P.map(p=>`<details class="row" data-id="${p.id}"><summary>${face(p)}${esc(p.name)}</summary>
   <div>이름 <input data-f="n" value="${esc(p.name)}"></div>${Object.entries(STATS).map(([k,n])=>`<div>${n} <input type="number" data-f="${k[0]}" value="${p[k]}"></div>`).join('')}
@@ -499,7 +499,7 @@ async function admin(){
   main.querySelectorAll('[data-pg]').forEach(b=>b.onclick=async()=>{if(prompt('모든 유저의 진행도가 바뀝니다. 계속하려면 "변경"을 입력하세요.')!=='변경')return;await rpc('set_progress',{c:+b.dataset.pg});alert('바꿨어요. 게임 화면을 새로고침해 주세요.');admin()});
   $('sp').onclick=async()=>{await rpc('spawn_boss');alert('출현 처리했어요')};
   $('cs').onclick=async()=>{await run(db.from('clues').upsert([...main.querySelectorAll('[data-clue]')].map(t=>({no:+t.dataset.clue,content:t.value.trim()}))));alert('저장했어요')};
-  $('ns').onclick=async()=>{const lines=Object.fromEntries(['first','success','lack','leave','bye'].map(k=>[k,v('l_'+k)]));lines.talk=v('l_talk').split('\n').filter(x=>x.trim());
+  $('ns').onclick=async()=>{const lines=Object.fromEntries(['first','success','lack','leave','bye','memory'].map(k=>[k,v('l_'+k)]));lines.talk=v('l_talk').split('\n').filter(x=>x.trim());
     const up={name:v('nn'),lines},f=$('ni').files[0];
     if(f){const path='npc-'+Date.now();await run(db.storage.from('maps').upload(path,f));up.image_url=db.storage.from('maps').getPublicUrl(path).data.publicUrl}
     await run(db.from('npc').update(up).eq('id',1));alert('저장했어요')};
