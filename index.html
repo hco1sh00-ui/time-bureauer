@@ -147,6 +147,9 @@ button:disabled{opacity:.4;cursor:default}
 #bp>span:last-child{flex:1;min-width:0}
 #bp .bar{width:100%;min-width:0;margin-top:3px}
 #bp small{display:inline-block}
+.full{overflow:hidden;z-index:2}
+.full .pic{position:absolute;left:50%;top:0;height:100%;width:auto;max-width:none;margin:0;border-radius:0;transform:translateX(-50%)}
+.full .pic.wide{top:50%;height:auto;width:100%;max-height:100%;object-fit:contain;transform:translate(-50%,-50%)}
 </style></head><body>
 <main id="main"><div class="center">불러오는 중…</div></main>
 <div id="panel" hidden><div class="card"><div id="box"></div><button id="close">닫기</button></div></div>
@@ -217,8 +220,9 @@ async function battle(){
     if(error){if(!ended){await draw();if(!ended&&!$('hit')?.hidden)$('om').textContent=error.message}return}
     if(data){if(!ended){ended=true;alert(data);await home()}}
     await draw()};
-  $('hit').onclick=()=>{if(ended)return;const crit=pos>=40&&pos<=60;hold=performance.now()+200;
+  const fire=()=>{if(ended)return;const crit=pos>=40&&pos<=60;hold=performance.now()+200;
     const f=document.createElement('div');f.className='fx'+(crit?' crit':'');f.textContent=crit?'치명타!':'일반 공격!';document.body.append(f);setTimeout(()=>f.remove(),600);strike(crit)};
+  $('hit').onpointerdown=e=>{if(!e.button)fire()};$('hit').onclick=e=>{if(!e.detail)fire()};
   $('auto').onclick=async()=>{if(auto){auto=false;return}auto=true;$('auto').textContent='자동 전투 중지';
     while(auto&&!ended&&$('auto')&&!panel.hidden){if(stamina(await myRow())<=((await rpc('boss_state'))?.dmg??15)){$('om').textContent='체력이 얼마 남지 않아 자동 전투를 멈췄어요.';break}
       await strike(false);if($('hit')?.hidden)break;await new Promise(r=>setTimeout(r,1500))}
@@ -250,7 +254,7 @@ function riddle(){
   $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('상인의 목걸이였다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
 }
 let riddled=false;
-const VER='12-30 재도전';
+const VER='12-30 일러스트';
 async function notebook(){
   const n=await rpc('notebook'),M=await rpc('notes');
   const list=a=>a.map(q=>`<div class="line">${q.cur>=q.goal?'✅':'⬜'} ${esc(q.t)}${q.goal>1?` <small>(${Math.min(q.cur,q.goal)}/${q.goal})</small>${bar(q.cur,q.goal)}`:''}</div>`).join('');
@@ -275,7 +279,10 @@ async function openGate(){
 }
 async function inspect(){
   const o=await walk('바닥을 살피는 중…','🔍');
-  try{await rpc('search_basement');alert('눈에 익은 목걸이를 발견했다.')}finally{o.remove();home()}
+  try{await rpc('search_basement')}catch(e){o.remove();home();return}
+  const pic=await run(db.from('item_images').select().eq('name','눈에 익은 목걸이').maybeSingle());
+  o.innerHTML=`${pic?`<img class="loot" src="${esc(pic.image_url)}" alt="">`:'<div class="loot">📿</div>'}<p><b>목걸이를 발견했다. … 누구 거지?</b></p><button style="background:var(--gold);border:0">확인</button>`;
+  o.querySelector('button').onclick=()=>{o.remove();home()};
 }
 async function repair(){
   const [Q,r,inv]=await Promise.all([run(db.from('repair').select().order('item')),run(db.from('research_state').select().single()),run(db.from('inventory').select().eq('user_id',uid))]),ok=r.gate_found&&r.level>=50;
@@ -339,8 +346,9 @@ function play(t,done,i=0){
     main.innerHTML=`<div class="cut"><div class="cutbg"></div><div class="sheet"><div class="ink"><div><p>${esc(t[i])}</p>${note?`<small>${esc(note)}</small>`:''}</div></div></div><button id="next">${label}</button></div>`;
     if(bg)main.querySelector('.cutbg').style.backgroundImage=`url("${encodeURI(bg)}")`;
     $('next').onclick=()=>{note='';next()};return}
-  main.innerHTML=`<div class="full"><div class="say"><p id="tx"></p><button id="next">${label}</button></div></div>`;
-  const f=main.querySelector('.full'),p=$('tx'),c=Array.from(t[i]);f.style.backgroundImage=`url("${encodeURI(src)}")`;
+  main.innerHTML=`<div class="full"><div class="cutbg"></div><img class="pic" alt=""><div class="say"><p id="tx"></p><button id="next">${label}</button></div></div>`;
+  const f=main.querySelector('.full'),p=$('tx'),c=Array.from(t[i]);f.querySelector('.cutbg').style.backgroundImage=`url("${encodeURI(src)}")`;
+  const img=f.querySelector('.pic');img.onload=()=>img.classList.toggle('wide',img.naturalWidth>img.naturalHeight);img.src=src;
   let k=0;const end=()=>{clearInterval(typing);k=c.length;p.textContent=t[i]};
   typing=setInterval(()=>{p.textContent+=c[k++]||'';if(k>=c.length)end()},45);
   $('next').onclick=e=>{e.stopPropagation();k<c.length?end():next()};f.onclick=end;
