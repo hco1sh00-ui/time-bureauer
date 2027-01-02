@@ -279,7 +279,7 @@ function riddle(){
   $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('상인의 목걸이였다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
 }
 let riddled=false;
-const VER='01-02 우편';
+const VER='01-02 안내';
 async function notebook(){
   const n=await rpc('notebook'),M=await rpc('notes');
   const list=a=>a.map(q=>`<div class="line">${q.cur>=q.goal?'✅':'⬜'} ${esc(q.t)}${q.goal>1?` <small>(${Math.min(q.cur,q.goal)}/${q.goal})</small>${bar(q.cur,q.goal)}`:''}</div>`).join('');
@@ -365,7 +365,7 @@ function tutorial(i=0){
   const [q,t,d]=STEPS[i],r=document.querySelector(q)?.getBoundingClientRect(),o=document.createElement('div');o.id='tu';
   o.innerHTML=`<div class="hole" style="${r?`left:${r.left-6}px;top:${r.top-6}px;width:${r.width+12}px;height:${r.height+12}px`:'left:50%;top:50%;width:0;height:0'}"></div><div class="guide" style="${r&&r.top<innerHeight/2?'bottom:24px':'top:24px'}"><small>${i+1} / ${STEPS.length}</small><b>${t}</b><p>${d}</p><button class="skip">건너뛰기</button><button class="go">${i<STEPS.length-1?'다음':'완료하고 보상 받기'}</button></div>`;
   document.body.append(o);
-  o.querySelector('.go').onclick=()=>tutorial(i+1);o.querySelector('.skip').onclick=()=>end(false);
+  o.querySelector('.go').onclick=()=>tutorial(i+1);o.querySelector('.skip').onclick=()=>{if(me.tutorial_done||confirm('정말 스킵하시겠어요? 스킵하면 튜토리얼 보상(고철 10, 유리 조각 10, 시계 부품 3, 회복약 2)을 받을 수 없어요.'))end(false)};
 }
 function report(r){
   const o=document.createElement('div');o.id='rp';
@@ -475,9 +475,9 @@ async function home(){
   let [row,o,npc,spot]=await Promise.all([myRow(),ongoing(),run(db.from('npc').select().single()),rpc('npc_location')]);
   if(o&&new Date(o.ends_at)<=Date.now()){await rpc('settle');[row,o]=await Promise.all([myRow(),ongoing()])};
   me=row;
-  const sc=await rpc('next_scene');if(sc){panel.hidden=true;return show(sc,async()=>{await rpc('saw_scene',{k:sc.k});home()})}
-  const fresh=await rpc('new_clues');if(fresh?.length){panel.hidden=true;return clueScene(fresh,home)}
-  const N=await rpc('necklace_state');if(N.mine&&!N.solved&&!riddled){riddled=true;setTimeout(riddle,0)}
+  const sc=me.tutorial_done&&await rpc('next_scene');if(sc){panel.hidden=true;return show(sc,async()=>{await rpc('saw_scene',{k:sc.k});home()})}
+  const fresh=me.tutorial_done&&await rpc('new_clues');if(fresh?.length){panel.hidden=true;return clueScene(fresh,home)}
+  const N=await rpc('necklace_state');if(me.tutorial_done&&N.mine&&!N.solved&&!riddled){riddled=true;setTimeout(riddle,0)}
   const boss=await rpc('boss_state'),au=await run(db.from('auto').select().maybeSingle());
   const B=await rpc('basement_state');
   if(boss)banner(boss.ends);
