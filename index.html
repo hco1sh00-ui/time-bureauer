@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>멈춘 시각</title>
-<link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<title>HeteroChronia</title>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f1f2f4;--card:#fff;--navy:#1f2d55;--gold:#b08d45;--ink:#232733;--dim:#687080;color-scheme:light}
 *{box-sizing:border-box}
@@ -150,6 +150,31 @@ button:disabled{opacity:.4;cursor:default}
 .full{overflow:hidden;z-index:2}
 .full .pic{position:absolute;left:50%;top:0;height:100%;width:auto;max-width:none;margin:0;border-radius:0;transform:translateX(-50%)}
 .full .pic.wide{top:50%;height:auto;width:100%;max-height:100%;object-fit:contain;transform:translate(-50%,-50%)}
+.card.login{padding:40px 32px 32px;border:1px solid #b08d4566;box-shadow:0 20px 50px #1f2d5526,inset 0 0 0 6px #fff,inset 0 0 0 7px #b08d4555}
+.login h1{margin:14px 0 0;color:var(--navy);font-size:1.9rem;letter-spacing:.12em}
+.sub-title{margin:0 0 20px;color:var(--gold);font-size:.75rem;letter-spacing:.5em;padding-left:.5em}
+.card.login input#id,.card.login input#pw{border:0;border-bottom:2px solid #d5d8e0;border-radius:0;background:transparent;padding:10px}
+.card.login input:focus{border-bottom-color:var(--gold);outline:0}
+.card.login button{width:100%;margin:22px 0 0;padding:12px;letter-spacing:.2em}
+.clock{position:relative;width:84px;height:84px;margin:0 auto;border-radius:50%;border:3px solid var(--gold);box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 5px var(--navy)}
+.clock i,.clock b{position:absolute;left:calc(50% - 2px);bottom:50%;width:4px;border-radius:2px;background:var(--navy);transform-origin:bottom center}
+.clock i{height:20px;transform:rotate(128deg)}.clock b{height:30px;width:3px;transform:rotate(102deg)}
+.tip{position:absolute;left:16px;right:16px;bottom:calc(36px + env(safe-area-inset-bottom,0px));font-size:.8rem;opacity:.75;text-align:center}
+#ko,#rp{position:fixed;inset:0;z-index:12;background:#141c38cc;display:flex;align-items:center;justify-content:center;padding:20px}
+#ko>div,#rp>div{background:#fff;border-radius:24px;border-top:4px solid #8d2f3b;padding:24px;max-width:360px}
+#ko small{display:block;margin-bottom:10px;color:#8d2f3b;letter-spacing:.25em;font-size:.75rem}
+.center.night{background:radial-gradient(circle at 50% 35%,#31447c,#1f2d55 45%,#121a36)}
+.center.night .card.login{box-shadow:0 24px 60px #0007,inset 0 0 0 6px #fff,inset 0 0 0 7px #b08d4566}
+.glass{display:block;width:104px;height:156px;margin:0 auto}
+.login h1{font-family:'Gowun Batang',serif;font-weight:700;font-size:2.15rem;letter-spacing:.08em;margin-top:12px}
+.sub-title{font-family:'Gowun Batang',serif}
+.login h1{font-family:'Great Vibes',cursive;font-weight:400;font-size:clamp(2.4rem,11vw,3.2rem);letter-spacing:0;line-height:1.3;margin:8px 0 16px;word-break:normal}
+#tu{position:fixed;inset:0;z-index:11}
+#tu .hole{position:fixed;border-radius:28px;border:3px solid var(--gold);box-shadow:0 0 0 9999px #141c38b3}
+#tu .guide{position:fixed;left:50%;transform:translateX(-50%);width:min(92vw,360px);background:#fff;border-radius:22px;padding:16px}
+#tu .guide b{display:block;color:var(--navy);font-size:1.15rem}#tu .skip{background:#fff;color:var(--navy);border-color:#c8ccd4}
+#rp>div{border-top-color:var(--gold);max-height:80dvh;overflow:auto;width:100%}
+.slot .dot{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#d1342f;color:#fff;font-size:.75rem;font-weight:700;line-height:22px}
 </style></head><body>
 <main id="main"><div class="center">불러오는 중…</div></main>
 <div id="panel" hidden><div class="card"><div id="box"></div><button id="close">닫기</button></div></div>
@@ -165,7 +190,7 @@ const main=$('main'), box=$('box'), panel=$('panel');
 let me, uid, places=[];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const STATS={explore:'탐색',decode:'해독',research:'연구',vit:'활력'};
-const HELP={explore:'조사할 때 물품을 1개 더 얻을 확률이 1당 5%',decode:'설계도 해독은 참여자의 해독 합계가 28 이상이어야 시작돼요',research:'공동 연구 진행도가 5를 기준으로 1당 ±5%. 일부 연구는 6~7 이상 필요',vit:'최대 체력 = 50 + 활력 × 10'};
+const HELP={explore:'조사할 때 물품을 1개 더 얻을 확률이 1당 5%',decode:'설계도 해독은 참여자의 해독 합계가 28 이상이어야 시작돼요',research:'공동 연구 진행도가 5를 기준으로 1당 ±5%. 일부 연구는 6~7 이상 필요',vit:'최대 체력 = 100 + 활력 × 10'};
 const statHelp=p=>Object.entries(STATS).map(([k,n])=>`<div class="line"><b>${n} ${p[k]}</b><br><small>${HELP[k]}</small></div>`).join('');
 const face=(p,c='')=>p.avatar?`<img class="face ${c}" src="${esc(p.avatar)}" alt="">`:`<span class="face ${c}">${esc(p.name?.[0])}</span>`;
 const bar=(a,b)=>`<div class="bar"><i style="width:${Math.min(100,a/b*100)}%"></i></div>`;
@@ -218,7 +243,7 @@ async function battle(){
   const strike=async crit=>{if(ended)return;$('om').textContent=(crit?'치명타! ':'')+omen();
     const {data,error}=await db.rpc('attack_boss',{crit});
     if(error){if(!ended){await draw();if(!ended&&!$('hit')?.hidden)$('om').textContent=error.message}return}
-    if(data){if(!ended){ended=true;alert(data);await home()}}
+    if(data){if(data.includes('쓰러')){auto=false;fallen(data)}else if(!ended){ended=true;alert(data);await home()}}
     await draw()};
   const fire=()=>{if(ended)return;const crit=pos>=40&&pos<=60;hold=performance.now()+200;
     const f=document.createElement('div');f.className='fx'+(crit?' crit':'');f.textContent=crit?'치명타!':'일반 공격!';document.body.append(f);setTimeout(()=>f.remove(),600);strike(crit)};
@@ -254,12 +279,12 @@ function riddle(){
   $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('상인의 목걸이였다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
 }
 let riddled=false;
-const VER='12-31 문장';
+const VER='01-02 우편';
 async function notebook(){
   const n=await rpc('notebook'),M=await rpc('notes');
   const list=a=>a.map(q=>`<div class="line">${q.cur>=q.goal?'✅':'⬜'} ${esc(q.t)}${q.goal>1?` <small>(${Math.min(q.cur,q.goal)}/${q.goal})</small>${bar(q.cur,q.goal)}`:''}</div>`).join('');
-  open(`<h2>📓 수첩</h2><p><b>${n.chapter}장. ${esc(n.title)}</b><br><small>${esc(n.intro)}</small></p><p class="memo">${esc(M[n.chapter-1]?.memo)}</p><h2>모두의 목표</h2>${list(n.server)}<h2>나의 목표</h2>${list(n.mine)}<p><small>${[1,2,3,4,5].filter(i=>i>n.chapter).map(i=>i+'장 ???').join(' · ')}</small></p><h2>지난 기록</h2>${M.map(m=>`<details class="row"><summary>${m.no}장. ${esc(m.title)}</summary><p class="memo">${esc(m.memo)}</p><button data-re="${m.no}">장면 다시 보기</button></details>`).join('')}<button id="bk2">소지품으로</button><br>`);
-  $('bk2').onclick=bag;box.querySelectorAll('[data-re]').forEach(b=>b.onclick=async()=>{const sc=await rpc('story',{n:+b.dataset.re});panel.hidden=true;show(sc,home)});
+  open(`<h2>📓 수첩</h2><p><b>${n.chapter}장. ${esc(n.title)}</b><br><small>${esc(n.intro)}</small></p><p class="memo">${esc(M[n.chapter-1]?.memo)}</p><h2>모두의 목표</h2>${list(n.server)}<h2>나의 목표</h2>${list(n.mine)}<p><small>${[1,2,3,4,5].filter(i=>i>n.chapter).map(i=>i+'장 ???').join(' · ')}</small></p><h2>지난 기록</h2>${M.map(m=>`<details class="row"><summary>${m.no}장. ${esc(m.title)}</summary><p class="memo">${esc(m.memo)}</p><button data-re="${m.no}">장면 다시 보기</button></details>`).join('')}<button id="tut">튜토리얼 다시 보기</button><button id="bk2">소지품으로</button><br>`);
+  $('bk2').onclick=bag;$('tut').onclick=async()=>{panel.hidden=true;await home();tutorial()};box.querySelectorAll('[data-re]').forEach(b=>b.onclick=async()=>{const sc=await rpc('story',{n:+b.dataset.re});panel.hidden=true;show(sc,home)});
 }
 async function walk(text,icon){
   const o=document.createElement('div');o.id='search';o.innerHTML=`<div class="steps">${[0,1,2,3,4,5].map(i=>`<span style="animation-delay:${i*.3}s;margin-top:${i*14}px">${icon}</span>`).join('')}</div><p>${text}</p>`;
@@ -267,7 +292,7 @@ async function walk(text,icon){
 }
 async function go(id,text){
   await run(db.from('profiles').update({location_id:id}).eq('id',uid));panel.hidden=true;
-  const o=await walk(text,'👣');await home();o.remove();
+  const w=walk(text,'👣');addTip(document.body.lastElementChild);const o=await w;await home();o.remove();
 }
 function portal(){
   open('<div class="boss" style="animation:none">🚪</div><h2>망가진 문 모양 장치</h2><p>망가진 포탈이 있다. 기억에 의하면, 이 포탈은...</p><input id="pt" maxlength="3" autocomplete="off" aria-label="세 글자"><br><button id="ok">확인</button><br>');
@@ -311,9 +336,57 @@ function clueScene(list,done){
 const COND={gathers:'조사 횟수',crafts:'제작 횟수',researches:'연구 완료 횟수',talks:'상인과 대화 횟수',trades:'상인과 교환 횟수',kills:'크리쳐 처치 참여',kills_with:'특정 캐릭터와 함께 처치',crits:'치명타 횟수',downs:'전투에서 쓰러진 횟수',donated:'공동 납품 개수',found:'단서 발견 수',chapter:'장 도달'};
 let CAST=[];
 const notify=async()=>{const m=await rpc('check_awards');if(m)alert(m)};
+let TIPS=[];
+const addTip=o=>{if(!TIPS.length)return;const e=document.createElement('small');e.className='tip';e.textContent=TIPS[Math.floor(Math.random()*TIPS.length)];o.append(e)};
+const lines=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
+function flow(){
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // 중력 없이 가운데에 떠 있는 유체: 위아래 표면이 천천히 일렁임
+  const draw=t=>{if(!$('w1'))return;const u=t/1500;
+    const edge=(base,k)=>Array.from({length:21},(_,n)=>{const x=n*5;return [x,base+4.2*Math.sin(x/13+u*k)+2.4*Math.sin(x/7-u*.7*k+2)+1.8*Math.sin(u*.5+k)]});
+    const line=p=>p.map(([x,y])=>`${x} ${y.toFixed(1)}`).join('L');
+    const top=edge(46,1),bottom=edge(104,-.85);
+    $('w1').setAttribute('d',`M${line(top)}L${line(bottom.reverse())}Z`);
+    $('w2').setAttribute('d',`M${line(top.slice(7,12).map(([x,y])=>[x,y+3]))}`);
+    [['d1',50,28,.8],['d2',48,122,-.65]].forEach(([id,x,y,k])=>{$(id).setAttribute('cx',x+7*Math.sin(u*k+y));$(id).setAttribute('cy',y+4*Math.sin(u*k*1.3))});
+    if(!still)requestAnimationFrame(draw)};
+  draw(performance.now());
+}
+function fallen(msg){
+  const d=document.createElement('div');d.id='ko';d.setAttribute('role','alertdialog');
+  d.innerHTML=`<div><p>${esc(msg)}</p><small>Out Of TIME</small><br><button>확인</button></div>`;
+  d.querySelector('button').onclick=()=>d.remove();document.body.append(d);
+}
+const STEPS=[['#sc','조사하기','체력을 써서 재료를 모아요. 체력은 5분에 1씩 돌아와요.'],['#bm','지도','장소마다 얻을 수 있는 물품이 달라요.'],['#camp','베이스캠프','제작, 공동 연구, 휴식을 할 수 있어요.'],['#bi','소지품과 수첩','금색 테두리의 수첩에서 지금 할 일을 확인해요.'],['#camp','자동 조사','스킬 트리에서 1시간짜리 첫 연구를 마치면 접속을 끊어도 최대 8시간 조사해요.']];
+function tutorial(i=0){
+  $('tu')?.remove();
+  const end=async done=>{$('tu')?.remove();const m=await rpc('finish_tutorial',{done});if(m)alert(m);home()};
+  if(i>=STEPS.length)return end(true);
+  const [q,t,d]=STEPS[i],r=document.querySelector(q)?.getBoundingClientRect(),o=document.createElement('div');o.id='tu';
+  o.innerHTML=`<div class="hole" style="${r?`left:${r.left-6}px;top:${r.top-6}px;width:${r.width+12}px;height:${r.height+12}px`:'left:50%;top:50%;width:0;height:0'}"></div><div class="guide" style="${r&&r.top<innerHeight/2?'bottom:24px':'top:24px'}"><small>${i+1} / ${STEPS.length}</small><b>${t}</b><p>${d}</p><button class="skip">건너뛰기</button><button class="go">${i<STEPS.length-1?'다음':'완료하고 보상 받기'}</button></div>`;
+  document.body.append(o);
+  o.querySelector('.go').onclick=()=>tutorial(i+1);o.querySelector('.skip').onclick=()=>end(false);
+}
+function report(r){
+  const o=document.createElement('div');o.id='rp';
+  o.innerHTML=`<div><h2>자리를 비운 동안</h2>${r.count?`<p>자동 조사 ${r.count}번</p>${Object.entries(r.items).map(([k,n])=>`<div class="line">${ITEMS.find(i=>i.name===k)?.emoji||'📦'} ${esc(k)} +${n}</div>`).join('')}`:''}${r.research.map(x=>`<div class="line">🔬 「${esc(x)}」 연구 완료</div>`).join('')}<br><button>확인</button></div>`;
+  o.querySelector('button').onclick=()=>o.remove();document.body.append(o);
+}
+const POST=`<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><rect x="8" y="10" width="32" height="28" rx="12" fill="#1f2d55"/><rect x="21" y="38" width="6" height="8" fill="#b08d45"/><circle cx="24" cy="23" r="9" fill="#fff" stroke="#b08d45" stroke-width="2.5"/><path d="M24 18v5l4 3" stroke="#1f2d55" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
+const bound=n=>n.endsWith('목걸이')||n.endsWith('설계도');
+async function mailbox(){
+  const [M,R,inv]=await Promise.all([rpc('my_mail'),rpc('roster'),run(db.from('inventory').select().eq('user_id',uid).order('item'))]),give=inv.filter(i=>!bound(i.item));
+  open(`<button class="sub" id="back">‹ 소지품</button><div>${POST}</div><h2>휴대용 우체통</h2><p><small>시계를 닮은 로고가 박힌 작은 도구. 차원 우체국과 연결되어 있어 다양한 소포를 보내거나 받을 수 있다.</small></p><h2>도착한 소포</h2>${(M||[]).map(m=>`<div class="row"><b>${esc(m.item)} × ${m.qty}</b><br><small>보낸 사람: ${esc(m.from_name)}</small><br><button data-m="${m.id}">받기</button></div>`).join('')||'<p>도착한 소포가 없어요.</p>'}
+  <h2>소포 보내기</h2><div class="detail"><select id="to" aria-label="받는 사람"><option value="">받는 사람</option>${R.filter(p=>p.id!==uid).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><select id="what" aria-label="보낼 물품"><option value="">보낼 물품</option>${give.map(i=>`<option value="${esc(i.item)}">${esc(i.item)} (${i.qty}개)</option>`).join('')}</select><input id="many" type="number" inputmode="numeric" min="1" placeholder="개수" aria-label="개수"><button class="wide-btn" id="send">보내기</button></div>`);
+  $('back').onclick=bag;
+  box.querySelectorAll('[data-m]').forEach(b=>b.onclick=async()=>{b.disabled=true;await rpc('claim_mail',{m:+b.dataset.m});mailbox()});
+  $('send').onclick=async()=>{const q=Number(v('many')),have=give.find(i=>i.item===v('what'))?.qty||0;
+    if(!v('to')||!v('what')||!Number.isInteger(q)||q<1||q>have)return alert('받는 사람, 물품, 개수를 확인해 주세요.');
+    $('send').disabled=true;try{await rpc('send_mail',{target:v('to'),i:v('what'),q});alert('소포를 보냈어요.')}finally{mailbox()}};
+}
 const camp=()=>here()?.sort===1;
 const stats=p=>Object.entries(STATS).map(([k,n])=>n+' '+p[k]).join(' / ');
-const stamina=p=>Math.min(50+p.vit*10,Math.max(p.stamina+Math.floor((Date.now()-new Date(p.stamina_at))/300000),p.rest_until&&new Date(p.rest_until)<=Date.now()?30:0));
+const stamina=p=>Math.min(100+p.vit*10,Math.max(p.stamina+Math.floor((Date.now()-new Date(p.stamina_at))/300000),p.rest_until&&new Date(p.rest_until)<=Date.now()?30:0));
 async function run(q){const r=await q;if(r.error){alert(r.error.message);throw r.error}return r.data}
 const rpc=(f,a)=>run(db.rpc(f,a));
 const card=h=>main.innerHTML=`<div class="center"><div class="card">${h}</div></div>`;
@@ -324,7 +397,8 @@ const myRow=()=>run(db.from('profiles').select().eq('id',uid).maybeSingle());
 
 async function start(){
   const {data:{session}}=await db.auth.getSession();
-  if(!session){card(`<h2>접속</h2><input id="id" placeholder="아이디" autocapitalize="off"><input id="pw" type="password" placeholder="비밀번호"><button id="go">접속하기</button>`);
+  if(!session){card(`<svg class="glass" viewBox="0 0 100 150" aria-hidden="true"><defs><clipPath id="hg"><path d="M18 14H82C82 45 56 58 53 73V77C56 92 82 105 82 136H18C18 105 44 92 47 77V73C44 58 18 45 18 14Z"/></clipPath><linearGradient id="sand" gradientUnits="userSpaceOnUse" x1="20" y1="45" x2="80" y2="105"><stop offset="0" stop-color="#ffe27a"/><stop offset=".28" stop-color="#fff6c2"/><stop offset=".5" stop-color="#ffcf1f"/><stop offset=".75" stop-color="#d99a00"/><stop offset="1" stop-color="#ffd84d"/></linearGradient></defs><g clip-path="url(#hg)"><rect width="100" height="150" fill="#eef1f8"/><path id="w1" fill="url(#sand)"/><path id="w2" fill="none" stroke="#fffbe0" stroke-width="1.6" stroke-linecap="round" opacity=".85"/><circle id="d1" r="3.4" fill="url(#sand)"/><circle id="d2" r="2.4" fill="url(#sand)"/></g><path d="M18 14H82C82 45 56 58 53 73V77C56 92 82 105 82 136H18C18 105 44 92 47 77V73C44 58 18 45 18 14Z" fill="none" stroke="#1f2d55" stroke-width="2.5"/><path d="M24 20C25 40 36 50 44 60" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/><rect x="10" y="6" width="80" height="8" rx="4" fill="#b08d45"/><rect x="10" y="136" width="80" height="8" rx="4" fill="#b08d45"/></svg><h1>HeteroChronia</h1><input id="id" placeholder="아이디" autocapitalize="off" aria-label="아이디"><input id="pw" type="password" placeholder="비밀번호" aria-label="비밀번호"><button id="go">접속하기</button>`);
+    main.querySelector('.card').classList.add('login');main.querySelector('.center').classList.add('night');flow();
     $('go').onclick=async()=>{await run(db.auth.signInWithPassword({email:v('id').trim()+'@game.local',password:v('pw')}));start()};
     $('pw').onkeydown=e=>{if(e.key==='Enter')$('go').click()};return}
   uid=session.user.id;
@@ -332,6 +406,7 @@ async function start(){
   me=await myRow();
   places=await run(db.from('locations').select().order('sort'));
   ITEMS=await run(db.from('items').select());
+  TIPS=lines(await rpc('get_tips'));
   if(!me){const sc=await rpc('story',{n:1});return sc?show(sc,create):play(CUTS,create)}
   if(me.can_reset)return create();
   home();
@@ -408,14 +483,15 @@ async function home(){
   if(boss)banner(boss.ends);
   const l=here();
   main.innerHTML=`<div id="stage">${l?.image_url?'':'<div class="tower"></div>'}
-  <button class="hud" id="bp">${face(me)}<span>${tag(me)}${esc(me.name)}<br><small>체력 ${stamina(me)} / ${50+me.vit*10}</small>${bar(stamina(me),50+me.vit*10)}${o?'<small>🔬 연구 중 · '+left(o.ends_at)+'</small>':''}</span></button><div id="acts">${l?.hidden_from_map?`${B.open?'<button class="hud" id="gate">🌀 차원문 복구</button>':''}${B.open&&!B.found?'<button class="hud" id="bsc">🔎 조사하기</button>':''}<button class="hud" id="upst">⬆️ 지상으로 올라가기</button>`:l?.sort===1&&me.seen_ch>=3?'<button class="hud" id="down">🪜 지하로 내려가기</button>':''}${boss&&camp()?'<button class="hud" id="bt">⚔️ 크리쳐 출현!</button>':''}${l?.hidden_from_map?'':au?`<button class="hud" id="ax">⏹ 자동 조사 중지 (${au.count}회)</button>`:`<button class="hud" id="sc">🔎 조사하기</button>${me.auto_ok?'<button class="hud" id="ag">⏳ 자동 조사 시작</button>':''}`}${camp()?'<button class="hud" id="camp">⛺ 베이스캠프</button>':''}
+  <button class="hud" id="bp">${face(me)}<span>${tag(me)}${esc(me.name)}<br><small>체력 ${stamina(me)} / ${100+me.vit*10}</small>${bar(stamina(me),100+me.vit*10)}${o?'<small>🔬 연구 중 · '+left(o.ends_at)+'</small>':''}</span></button><div id="acts">${l?.hidden_from_map?`${B.open?'<button class="hud" id="gate">🌀 차원문 복구</button>':''}${B.open&&!B.found?'<button class="hud" id="bsc">🔎 조사하기</button>':''}<button class="hud" id="upst">⬆️ 지상으로 올라가기</button>`:l?.sort===1&&me.seen_ch>=3?'<button class="hud" id="down">🪜 지하로 내려가기</button>':''}${boss&&camp()?'<button class="hud" id="bt">⚔️ 크리쳐 출현!</button>':''}${l?.hidden_from_map?'':au?`<button class="hud" id="ax">⏹ 자동 조사 중지 (${au.count}회)</button>`:`<button class="hud" id="sc">🔎 조사하기</button>${me.auto_ok?'<button class="hud" id="ag">⏳ 자동 조사 시작</button>':''}`}${camp()?'<button class="hud" id="camp">⛺ 베이스캠프</button>':''}
   ${spot===l?.id?`<button class="hud" id="camp2">🧳 ${esc(me.traded?npc.name:'낯선 사람')}</button>`:''}</div><button class="hud" id="bm">🗺️ 지도</button><button class="hud" id="bc">💬 대화</button><button class="hud" id="bi">🎒 소지품</button>
   ${l?.hidden_from_map&&!B.open?'<button id="dev">🚪<small>망가진 문 모양 장치</small></button>':''}<div id="place">현 위치 : ${esc(l?.name)}</div></div>`;
   if(l?.image_url)$('stage').style.backgroundImage=`url("${encodeURI(l.image_url)}")`;
   if($('ax'))$('ax').onclick=async()=>{await rpc('stop_auto');home()};if($('ag'))$('ag').onclick=async()=>{await rpc('start_auto');home()};if($('sc'))$('sc').onclick=async e=>{e.target.disabled=true;try{await search()}finally{e.target.disabled=false}};if($('bt'))$('bt').onclick=battle;if($('gate'))$('gate').onclick=openGate;if($('dev'))$('dev').onclick=portal;if($('bsc'))$('bsc').onclick=inspect;if($('upst'))$('upst').onclick=()=>go(places[0].id,'계단을 오르는 중…');
   if($('down'))$('down').onclick=()=>go(places.find(p=>p.hidden_from_map).id,'계단을 내려가는 중…');
   if(l?.hidden_from_map)$('stage').classList.add('under');
-  $('bp').onclick=profile;if($('camp'))$('camp').onclick=base;if($('camp2'))$('camp2').onclick=shop;$('bm').onclick=map;$('bc').onclick=chat;$('bi').onclick=bag;
+  $('bp').onclick=profile;
+  if(!me.tutorial_done){if(!$('tu'))tutorial()}else if(!$('rp')){rpc('take_report').then(r=>{if(r&&!$('rp'))report(r)})}if($('camp'))$('camp').onclick=base;if($('camp2'))$('camp2').onclick=shop;$('bm').onclick=map;$('bc').onclick=chat;$('bi').onclick=bag;
 }
 async function tree(){
   await rpc('settle');me=await myRow();
@@ -482,13 +558,13 @@ function map(){
   open('<h2>지도</h2>'+places.filter(p=>!p.hidden_from_map).map(p=>`<div class="row">${esc(p.name)} ${p.id===here().id?'(현 위치)':`<button data-go="${p.id}">이동</button>`}</div>`).join(''));
   box.querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{await run(db.from('profiles').update({location_id:+b.dataset.go}).eq('id',uid));panel.hidden=true;
     const o=document.createElement('div');o.id='search';o.innerHTML=`<div class="steps">${[0,1,2,3,4,5].map(i=>`<span style="animation-delay:${i*.3}s">👣</span>`).join('')}</div><p>${esc(places.find(p=>p.id==b.dataset.go)?.name)}(으)로 이동하는 중…</p>`;
-    document.body.append(o);await new Promise(r=>setTimeout(r,2000));await home();o.remove()});
+    addTip(o);document.body.append(o);await new Promise(r=>setTimeout(r,2000));await home();o.remove()});
 }
 async function bag(){
-  const [inv,G,D]=await Promise.all([run(db.from('inventory').select().eq('user_id',uid).order('item')),run(db.from('item_images').select()),run(db.from('items').select())]);const info=n=>D.find(d=>d.name===n);
+  const [inv,G,D]=await Promise.all([run(db.from('inventory').select().eq('user_id',uid).order('item')),run(db.from('item_images').select()),run(db.from('items').select())]),mails=(await rpc('my_mail'))?.length||0;const info=n=>D.find(d=>d.name===n);
   const pic=n=>{const g=G.find(g=>g.name===n);return g?`<img src="${esc(g.image_url)}" alt="${esc(n)}">`:info(n)?.emoji||ICON[n]||'📦'};
-  open(`<h2>소지품</h2><button id="dx">📖 아이템 도감</button><div class="grid"><button class="slot note" id="nb" title="수첩" aria-label="수첩">📓</button>${Array.from({length:Math.max(20,Math.ceil((inv.length+1)/5)*5)-1},(_,k)=>{const i=inv[k];return i?`<button class="slot" data-k="${k}" title="${esc(i.item+heals(i.item))}" aria-label="${esc(i.item)} ${i.qty}개">${pic(i.item)}${info(i.item)?.heal>0?`<em>+${info(i.item).heal}</em>`:''}<small>x${i.qty}</small></button>`:'<div class="slot"></div>'}).join('')}</div><div id="info"></div>`);
-  $('dx').onclick=dex;$('nb').onclick=notebook;
+  open(`<h2>소지품</h2><button id="dx">📖 아이템 도감</button><div class="grid"><button class="slot note" id="nb" title="수첩" aria-label="수첩">📓</button><button class="slot note" id="mb" title="휴대용 우체통" aria-label="휴대용 우체통, 도착한 소포 ${mails}개">${POST}${mails?`<span class="dot">${mails}</span>`:''}</button>${Array.from({length:Math.max(20,Math.ceil((inv.length+2)/5)*5)-2},(_,k)=>{const i=inv[k];return i?`<button class="slot" data-k="${k}" title="${esc(i.item+heals(i.item))}" aria-label="${esc(i.item)} ${i.qty}개">${pic(i.item)}${info(i.item)?.heal>0?`<em>+${info(i.item).heal}</em>`:''}<small>x${i.qty}</small></button>`:'<div class="slot"></div>'}).join('')}</div><div id="info"></div>`);
+  $('dx').onclick=dex;$('nb').onclick=notebook;$('mb').onclick=mailbox;
   box.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{const i=inv[el.dataset.k];
     $('info').innerHTML=`<p><b>${esc(i.item)}</b> × ${i.qty}${heals(i.item)}</p>${info(i.item)?.heal>0?'<button id="use">사용</button>':''}<button id="drop">1개 버리기</button>`;
     if(i.item.endsWith('목걸이')){$('drop').hidden=true;
@@ -545,10 +621,11 @@ async function admin(){
   const [P,S,I,L,M,[N],T,R,G]=await Promise.all(['profiles','secrets','inventory','locations','milestones','npc','trades','recipes','item_images'].map(t=>run(db.from(t).select())));
   L.sort((a,b)=>a.sort-b.sort);
   CAST=P;
-  card(`<h2>지급과 압수</h2><select id="who"><option value="">전원</option>${P.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><input id="item" placeholder="물품 이름"><input id="qty" type="number" value="1"><button id="give">적용하기</button><br><small>압수는 음수를 입력하세요.</small>
+  card(`<h2>지급과 압수</h2><select id="who"><option value="">전원</option>${P.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><input id="item" placeholder="물품 이름"><input id="qty" type="number" value="1"><button id="give">바로 적용하기</button><button id="post">우편으로 보내기</button><br><small>압수는 음수를 입력하세요.</small>
   <h2>이벤트</h2><input id="em" placeholder="알림 문구"><div>체력 변화 <input id="ed" type="number" value="-10"></div><div>인원(0=전원) <input id="en" type="number" value="0"></div><button id="ev">발생시키기</button>
   <h2>장면 미리보기</h2><small>진행도는 바뀌지 않아요.</small><br>${CH.map(c=>`<button data-pv="${c.no}">${c.no<6?c.no+'장':{6:'해독',7:'엔딩',8:'지하실 포탈'}[c.no]}</button>`).join('')}
   <h2>진행도 조정 (시험용)</h2><small>모든 유저에게 적용돼요. 연구 레벨, 목걸이, 차원문 납품이 바뀌어요.</small><br>${['1장 처음','2장 시작','3장 시작','4장 시작','5장 시작','엔딩'].map((t,i)=>`<button data-pg="${i+1}">${t}</button>`).join('')}
+  <h2>이동 화면 문구</h2><textarea id="tp_t" rows="6" placeholder="한 줄에 하나">${esc(await rpc('get_tips'))}</textarea><button id="tp_s">문구 저장</button>
   <h2>크리쳐</h2><button id="sp">지금 출현시키기</button><div>전투 중 나타나는 문장 (한 줄에 하나)<textarea id="om_t" rows="8">${esc(await rpc('get_omens')||OMEN.join('\n'))}</textarea></div><button id="om_s">문장 저장</button>
   <h2>컷씬과 수첩</h2><small>장면은 빈 줄로 나눠요. 그림은 3MB 이하.</small>${CH.map(c=>`<details class="row" data-ch="${c.no}"><summary>${c.no<6?c.no+'장':{6:'해독',7:'엔딩',8:'지하실 포탈'}[c.no]} · ${esc(c.title)}</summary><div>제목 <input data-f="title" value="${esc(c.title)}"></div>컷씬<textarea data-f="scene" rows="7">${esc(c.scene)}</textarea>${c.no<6?`수첩 메모<textarea data-f="memo" rows="3">${esc(c.memo)}</textarea>`:''}<p><small>문단별 전체 화면 그림. 그림은 다음 그림이나 종이 지점까지 이어져요. (글을 고쳐 문단 수가 바뀌면 먼저 저장 후 올려 주세요)</small></p>${split(c.scene).map((p,i)=>`<div class="row"><small>${i+1}. ${esc(p.slice(0,30))}… ${c.images[i]?(c.images[i]==='paper'?'📄':'🖼️'):''}</small><br><input type="file" data-img="${i}" accept="image/png,image/jpeg,image/webp">${c.images[i]&&c.images[i]!=='paper'?`<label><input type="checkbox" data-del-img="${i}"> 그림 빼기</label>`:''}<label><input type="checkbox" data-paper="${i}" ${c.images[i]==='paper'?'checked':''}> 여기부터 종이로</label></div>`).join('')}<button>저장</button></details>`).join('')}
   <h2>기억의 단서</h2><p><small>${W.started_at?'시작: '+new Date(W.started_at).toLocaleString('ko-KR'):'아직 시작 전 (단서가 나오지 않아요)'} · 발견 ${C.filter(c=>c.found_at).length}/24</small></p>${W.started_at?'':'<button id="gst">게임 시작</button>'}<details class="row"><summary>단서 내용 입력 (1~12 처음부터, 13~24 2주 뒤)</summary>${C.map(c=>`<div>${c.no}번 ${c.found_at?'(발견됨)':''}<textarea data-clue="${c.no}" rows="2">${esc(c.content)}</textarea></div>`).join('')}<button id="cs">단서 저장</button></details>
@@ -565,6 +642,7 @@ async function admin(){
     await db.storage.from('avatars').remove([kill+'/face']);await rpc('delete_account',{target:kill});admin()});
   $('out').onclick=logout;
   $('give').onclick=async()=>{await rpc('admin_give',{target:v('who')||null,i:v('item').trim(),q:+v('qty')});admin()};
+  $('post').onclick=async()=>{await rpc('admin_mail',{target:v('who')||null,i:v('item').trim(),q:+v('qty')});alert('우편을 보냈어요')};
   $('ev').onclick=async()=>{await rpc('admin_event',{msg:v('em'),delta:+v('ed'),how_many:+v('en')});alert('발생시켰어요');admin()};
   $('add').onclick=async()=>{await run(db.from('locations').insert({name:v('newloc'),sort:L.length+1}));admin()};
   main.querySelectorAll('[data-loc]').forEach(d=>d.querySelector('button').onclick=async()=>{
@@ -586,6 +664,7 @@ async function admin(){
     await run(db.from('chapters').update(up).eq('no',d.dataset.ch));alert('저장했어요')});
   main.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{const c=CH.find(c=>c.no===+b.dataset.pv);show({text:c.scene,images:c.images},admin)});
   main.querySelectorAll('[data-pg]').forEach(b=>b.onclick=async()=>{if(prompt('모든 유저의 진행도가 바뀝니다. 계속하려면 "변경"을 입력하세요.')!=='변경')return;await rpc('set_progress',{c:+b.dataset.pg});alert('바꿨어요. 게임 화면을 새로고침해 주세요.');admin()});
+  $('tp_s').onclick=async()=>{await rpc('set_tips',{t:v('tp_t')});TIPS=lines(v('tp_t'));alert('저장했어요')};
   $('om_s').onclick=async()=>{await rpc('set_omens',{t:v('om_t')});alert('저장했어요')};
   $('sp').onclick=async()=>{await rpc('spawn_boss');alert('출현 처리했어요')};
   $('cs').onclick=async()=>{await run(db.from('clues').upsert([...main.querySelectorAll('[data-clue]')].map(t=>({no:+t.dataset.clue,content:t.value.trim()}))));alert('저장했어요')};
