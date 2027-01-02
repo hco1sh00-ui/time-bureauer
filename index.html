@@ -180,6 +180,8 @@ button:disabled{opacity:.4;cursor:default}
 .sec[open]{padding-bottom:10px}.sec[open]>summary{border-bottom:2px solid var(--gold);margin-bottom:10px}
 .rec{background:#fff;border:1px solid #e3e5ea;border-radius:14px;padding:10px;margin:6px 0 14px;text-align:left}
 .rec label{display:block}.rec textarea{width:100%;margin:4px 0}.rec label[hidden]{display:none}
+.warp{display:block;width:96px;height:96px;margin:0 auto 6px;border-radius:50%;font-size:3.6rem;line-height:96px;text-align:center;background:radial-gradient(circle,#dff3ff 0 20%,#6f7fd8 48%,#2a1f55 72%);box-shadow:0 0 22px 6px #7b8cff99,inset 0 0 18px #0008;animation:spin 9s linear infinite}
+@media(prefers-reduced-motion:reduce){.warp{animation:none}}
 </style></head><body>
 <main id="main"><div class="center">불러오는 중…</div></main>
 <div id="panel" hidden><div class="card"><div id="box"></div><button id="close">닫기</button></div></div>
@@ -281,10 +283,10 @@ async function dex(){
 }
 function riddle(){
   open('<h2>눈에 익은 목걸이</h2><p>이 목걸이의 주인은...</p><input id="ans" maxlength="20" autocomplete="off"><br><button id="ok">확인</button><br>');
-  $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('상인의 목걸이였다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
+  $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('무언가 떠올랐다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
 }
 let riddled=false;
-const VER='01-02 관리';
+const VER='01-02 포탈';
 async function notebook(){
   const n=await rpc('notebook'),M=await rpc('notes');
   const list=a=>a.map(q=>`<div class="line">${q.cur>=q.goal?'✅':'⬜'} ${esc(q.t)}${q.goal>1?` <small>(${Math.min(q.cur,q.goal)}/${q.goal})</small>${bar(q.cur,q.goal)}`:''}</div>`).join('');
@@ -300,7 +302,7 @@ async function go(id,text){
   const w=walk(text,'👣');addTip(document.body.lastElementChild);const o=await w;await home();o.remove();
 }
 function portal(){
-  open('<div class="boss" style="animation:none">🚪</div><h2>망가진 문 모양 장치</h2><p>망가진 포탈이 있다. 기억에 의하면, 이 포탈은...</p><input id="pt" maxlength="3" autocomplete="off" aria-label="세 글자"><br><button id="ok">확인</button><br>');
+  open('<div class="warp" aria-hidden="true">🌀</div><h2>망가진 문 모양 장치</h2><p>망가진 포탈이 있다. 기억에 따르면, 이 포탈의 명칭은...</p><input id="pt" maxlength="3" autocomplete="off" aria-label="세 글자"><br><button id="ok">확인</button><br>');
   $('ok').onclick=async()=>{const sc=await rpc('answer_portal',{a:v('pt')});if(sc){panel.hidden=true;show(sc,async()=>{await rpc('saw_portal');home()})}else alert('아무것도 떠오르지 않는다.')};
 }
 async function openGate(){
@@ -490,7 +492,7 @@ async function home(){
   main.innerHTML=`<div id="stage">${l?.image_url?'':'<div class="tower"></div>'}
   <button class="hud" id="bp">${face(me)}<span>${tag(me)}${esc(me.name)}<br><small>체력 ${stamina(me)} / ${100+me.vit*10}</small>${bar(stamina(me),100+me.vit*10)}${o?'<small>🔬 연구 중 · '+left(o.ends_at)+'</small>':''}</span></button><div id="acts">${l?.hidden_from_map?`${B.open?'<button class="hud" id="gate">🌀 차원문 복구</button>':''}${B.open&&!B.found?'<button class="hud" id="bsc">🔎 조사하기</button>':''}<button class="hud" id="upst">⬆️ 지상으로 올라가기</button>`:l?.sort===1&&me.seen_ch>=3?'<button class="hud" id="down">🪜 지하로 내려가기</button>':''}${boss&&camp()?'<button class="hud" id="bt">⚔️ 크리쳐 출현!</button>':''}${l?.hidden_from_map?'':au?`<button class="hud" id="ax">⏹ 자동 조사 중지 (${au.count}회)</button>`:`<button class="hud" id="sc">🔎 조사하기</button>${me.auto_ok?'<button class="hud" id="ag">⏳ 자동 조사 시작</button>':''}`}${camp()?'<button class="hud" id="camp">⛺ 베이스캠프</button>':''}
   ${spot===l?.id?`<button class="hud" id="camp2">🧳 ${esc(me.traded?npc.name:'낯선 사람')}</button>`:''}</div><button class="hud" id="bm">🗺️ 지도</button><button class="hud" id="bc">💬 대화</button><button class="hud" id="bi">🎒 소지품</button>
-  ${l?.hidden_from_map&&!B.open?'<button id="dev">🚪<small>망가진 문 모양 장치</small></button>':''}<div id="place">현 위치 : ${esc(l?.name)}</div></div>`;
+  ${l?.hidden_from_map&&!B.open?'<button id="dev"><span class="warp" aria-hidden="true">🌀</span><small>망가진 문 모양 장치</small></button>':''}<div id="place">현 위치 : ${esc(l?.name)}</div></div>`;
   if(l?.image_url)$('stage').style.backgroundImage=`url("${encodeURI(l.image_url)}")`;
   if($('ax'))$('ax').onclick=async()=>{await rpc('stop_auto');home()};if($('ag'))$('ag').onclick=async()=>{await rpc('start_auto');home()};if($('sc'))$('sc').onclick=async e=>{e.target.disabled=true;try{await search()}finally{e.target.disabled=false}};if($('bt'))$('bt').onclick=battle;if($('gate'))$('gate').onclick=openGate;if($('dev'))$('dev').onclick=portal;if($('bsc'))$('bsc').onclick=inspect;if($('upst'))$('upst').onclick=()=>go(places[0].id,'계단을 오르는 중…');
   if($('down'))$('down').onclick=()=>go(places.find(p=>p.hidden_from_map).id,'계단을 내려가는 중…');
@@ -574,7 +576,7 @@ async function bag(){
     $('info').innerHTML=`<p><b>${esc(i.item)}</b> × ${i.qty}${heals(i.item)}</p>${info(i.item)?.heal>0?'<button id="use">사용</button>':''}<button id="drop">1개 버리기</button>`;
     if(i.item.endsWith('목걸이')){$('drop').hidden=true;
       if(i.item==='눈에 익은 목걸이'){$('info').insertAdjacentHTML('beforeend','<p>이 목걸이의 주인은...</p><input id="ans" maxlength="20" autocomplete="off"><button id="ok">확인</button>');
-        $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){alert('상인의 목걸이였다. 당사자에게 물어보자.');await home();bag()}else alert('아무 일도 일어나지 않았다.')}}}
+        $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){alert('무언가 떠올랐다. 당사자에게 물어보자.');await home();bag()}else alert('아무 일도 일어나지 않았다.')}}}
     if($('dec'))$('dec').onclick=async()=>{alert(await rpc('decode_plan'));panel.hidden=true;home()};
     if($('use'))$('use').onclick=async()=>{await rpc('use_potion',{i:i.item});await home();bag()};
     $('drop').onclick=async()=>{await rpc('drop_item',{i:i.item});bag()}});
