@@ -175,6 +175,11 @@ button:disabled{opacity:.4;cursor:default}
 #tu .guide b{display:block;color:var(--navy);font-size:1.15rem}#tu .skip{background:#fff;color:var(--navy);border-color:#c8ccd4}
 #rp>div{border-top-color:var(--gold);max-height:80dvh;overflow:auto;width:100%}
 .slot .dot{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#d1342f;color:#fff;font-size:.75rem;font-weight:700;line-height:22px}
+.sec{margin:8px 0;border:1px solid #e3e5ea;border-radius:16px;padding:0 10px}
+.sec>summary{padding:12px 4px;font-weight:700;color:var(--navy);cursor:pointer;text-align:left}
+.sec[open]{padding-bottom:10px}.sec[open]>summary{border-bottom:2px solid var(--gold);margin-bottom:10px}
+.rec{background:#fff;border:1px solid #e3e5ea;border-radius:14px;padding:10px;margin:6px 0 14px;text-align:left}
+.rec label{display:block}.rec textarea{width:100%;margin:4px 0}.rec label[hidden]{display:none}
 </style></head><body>
 <main id="main"><div class="center">불러오는 중…</div></main>
 <div id="panel" hidden><div class="card"><div id="box"></div><button id="close">닫기</button></div></div>
@@ -279,7 +284,7 @@ function riddle(){
   $('ok').onclick=async()=>{if(await rpc('answer_necklace',{a:v('ans')})){panel.hidden=true;alert('상인의 목걸이였다. 당사자에게 물어보자.');home()}else alert('아무 일도 일어나지 않았다.')};
 }
 let riddled=false;
-const VER='01-02 안내';
+const VER='01-02 관리';
 async function notebook(){
   const n=await rpc('notebook'),M=await rpc('notes');
   const list=a=>a.map(q=>`<div class="line">${q.cur>=q.goal?'✅':'⬜'} ${esc(q.t)}${q.goal>1?` <small>(${Math.min(q.cur,q.goal)}/${q.goal})</small>${bar(q.cur,q.goal)}`:''}</div>`).join('');
@@ -596,8 +601,7 @@ function chat(){
   $('send').onclick=async()=>{if(!v('msg').trim())return;await run(db.from('messages').insert({user_id:uid,body:v('msg')}));$('msg').value='';load()};
   chatCh=db.channel('chat').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},load).subscribe();load();
 }
-const ED={stories:['개인 기록 (캐릭터별)','id',['user_id','캐릭터','u'],['kind','조건','k'],['goal','필요 횟수 (장 도달은 장 번호)','n'],['open_day','게임 시작 며칠 뒤부터 열릴 수 있는지 (0=제한 없음)','n'],['partner','함께한 캐릭터 (함께 처치만)','u'],['content','기록 내용','x']],
-  milestones:['칭호 획득 조건','id',['title','칭호 이름'],['kind','조건','k'],['goal','필요 횟수','n'],['partner','함께한 캐릭터 (함께 처치만)','u']],
+const ED={milestones:['칭호 획득 조건','id',['title','칭호 이름'],['kind','조건','k'],['goal','필요 횟수','n'],['partner','함께한 캐릭터 (함께 처치만)','u']],
   titles:['칭호 효과','name',['name','칭호 이름'],['effect','효과','e'],['chance','발동 확률(%)','n']],
   items:['물품','name',['name','이름'],['emoji','이모지'],['heal','체력 회복량','n'],['descr','도감 설명'],['note','손글씨 메모 (~취소선~)'],['sort','도감 순서','n'],['secret','얻기 전 숨김 (1=숨김)','n']],
   drops:['장소별 획득물','id',['location_id','장소','l'],['item','물품'],['weight','나올 비중','n'],['min_qty','최소 개수','n'],['max_qty','최대 개수','n']],
@@ -616,7 +620,48 @@ function bindEditor(){
       await run(key?db.from(t).update(row).eq(k,key):db.from(t).insert(row));admin()};
     const x=d.querySelector('[data-x]');if(x)x.onclick=async()=>{if(confirm('삭제할까요?')){await run(db.from(t).delete().eq(k,key));admin()}}});
 }
+const opened=new Set();
+// 캐릭터별 개인 기록
+async function records(P){
+  const box2=document.createElement('div');
+  const all=await run(db.from('stories').select().order('open_day').order('id'));
+  const sel=(k,list,v)=>`<select data-f="${k}">${list.map(([x,n])=>`<option value="${x}" ${x===v?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
+  const form=r=>`<div class="rec" data-rec="${r?.id||''}">${r?.unlocked_at?'<small>🔓 유저에게 열린 기록</small>':''}<label>조건 ${sel('kind',Object.entries(COND),r?.kind||'gathers')}</label><label>필요 횟수 (장 도달은 장 번호) <input data-f="goal" type="number" min="1" value="${r?.goal||1}"></label><label>게임 시작 며칠 뒤부터 (0=제한 없음) <input data-f="open_day" type="number" min="0" value="${r?.open_day||0}"></label><label class="mate">함께한 캐릭터 ${sel('partner',[['','없음'],...P.map(p=>[p.id,p.name])],r?.partner||'')}</label><textarea data-f="content" rows="4" placeholder="기록 내용">${esc(r?.content)}</textarea><button data-save>${r?'저장':'이 기록 추가'}</button>${r?'<button data-del>삭제</button>':''}</div>`;
+  const block=(p,d)=>{
+    const L=all.filter(r=>r.user_id===p.id);
+    d.innerHTML=`<summary>${face(p)}${esc(p.name)} <small>기록 ${L.length}개</small></summary>${L.map((r,i)=>`<b>기록 ${i+1}</b>${form(r)}`).join('')}<details class="add"><summary>+ 새 기록</summary>${form()}</details>`;
+    d.querySelectorAll('.rec').forEach(f=>{
+      const g=k=>f.querySelector(`[data-f="${k}"]`),mate=()=>f.querySelector('.mate').hidden=g('kind').value!=='kills_with';
+      g('kind').onchange=mate;mate();
+      f.querySelector('[data-save]').onclick=async()=>{
+        const row={user_id:p.id,kind:g('kind').value,goal:+g('goal').value||1,open_day:+g('open_day').value||0,partner:g('kind').value==='kills_with'?g('partner').value||null:null,content:g('content').value.trim()};
+        if(!row.content)return alert('기록 내용을 적어 주세요.');
+        if(row.kind==='kills_with'&&!row.partner)return alert('함께한 캐릭터를 골라 주세요.');
+        const id=+f.dataset.rec;
+        const saved=await run((id?db.from('stories').update(row).eq('id',id):db.from('stories').insert(row)).select().single());
+        const k=all.findIndex(r=>r.id===id);if(k>=0)all[k]=saved;else all.push(saved);
+        block(p,d);alert('저장했어요')};
+      const del=f.querySelector('[data-del]');
+      if(del)del.onclick=async()=>{if(!confirm('이 기록을 삭제할까요?'))return;const id=+f.dataset.rec;await run(db.from('stories').delete().eq('id',id));all.splice(all.findIndex(r=>r.id===id),1);block(p,d)};
+    });
+  };
+  box2.innerHTML='<h2>개인 기록</h2>'+(P.length?'<p><small>캐릭터를 눌러 기록을 관리하세요.</small></p>':'<p>생성된 캐릭터가 없어요.</p>');
+  P.forEach(p=>{const d=document.createElement('details');d.className='row';d.dataset.cs=p.id;d.open=opened.has(p.id);d.ontoggle=()=>d.open?opened.add(p.id):opened.delete(p.id);block(p,d);box2.append(d)});
+  return box2;
+}
+// 관리 분야를 접이식으로 묶음
+function organize(extra){
+  const c=main.querySelector('.card');if(!c)return;
+  const first=[...c.querySelectorAll(':scope>h2')].find(h=>h.textContent==='캐릭터');
+  [...extra.childNodes].forEach(n=>c.insertBefore(n,first||c.querySelector('#out')));
+  let sec;
+  [...c.childNodes].forEach(n=>{
+    if(n.nodeName==='H2'){const t=n.textContent;sec=document.createElement('details');sec.className='sec';sec.open=opened.has(t);const h=document.createElement('summary');h.textContent=t;sec.append(h);sec.ontoggle=()=>sec.open?opened.add(t):opened.delete(t);c.insertBefore(sec,n);n.remove()}
+    else if(sec&&n.id!=='out')sec.append(n);
+  });
+}
 async function admin(){
+  const y=scrollY;
   const E=Object.fromEntries(await Promise.all(Object.keys(ED).map(async t=>[t,await run(db.from(t).select().order(ED[t][1]))]))),CH=await run(db.from('chapters').select().order('no')),A=await rpc('list_accounts'),C=await run(db.from('clues').select().order('no')),W=await run(db.from('game').select().single());
   const [P,S,I,L,M,[N],T,R,G]=await Promise.all(['profiles','secrets','inventory','locations','milestones','npc','trades','recipes','item_images'].map(t=>run(db.from(t).select())));
   L.sort((a,b)=>a.sort-b.sort);
@@ -676,6 +721,7 @@ async function admin(){
     const path='item-'+Date.now();await run(db.storage.from('maps').upload(path,f));
     await run(db.from('item_images').upsert({name:v('gn').trim(),image_url:db.storage.from('maps').getPublicUrl(path).data.publicUrl}));admin()};
   bindEditor();
+  organize(await records(P));scrollTo(0,y);
 }
 addEventListener('hashchange',()=>location.reload());
 start();
